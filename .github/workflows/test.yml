@@ -10,6 +10,8 @@ env:
 jobs:
   test:
     runs-on: ubuntu-24.04
+    env:
+      COVERAGE_EXCLUDE: '(^|/)src/bindings\.rs$'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -20,4 +22,16 @@ jobs:
       - run: just test
       - run: cargo publish --locked --dry-run
       - run: cargo llvm-cov --locked --all-features --lib
-      - run: cargo llvm-cov report --ignore-filename-regex '(^|/)src/bindings\.rs$' --fail-under-lines 80
+      - run: cargo llvm-cov report --ignore-filename-regex "$COVERAGE_EXCLUDE" --fail-under-lines 80
+      - run: cargo llvm-cov report --ignore-filename-regex "$COVERAGE_EXCLUDE" --lcov --output-path lcov.info
+      - name: Upload coverage to Codecov
+        if: >-
+          github.actor != 'dependabot[bot]' &&
+          (github.ref == 'refs/heads/master' ||
+           (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: lcov.info
+          disable_search: true
+          fail_ci_if_error: true
