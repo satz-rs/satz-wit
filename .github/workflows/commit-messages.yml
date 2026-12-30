@@ -13,7 +13,7 @@ jobs:
   commits:
     name: Conventional Commits${{ github.event_name == 'push' && ' (push)' || '' }}
     if: github.event.deleted != true
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     steps:
       - name: Check the pull request title
         if: github.event_name == 'pull_request'
