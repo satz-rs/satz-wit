@@ -14,8 +14,12 @@ changes. Send vulnerabilities through [private reporting](SECURITY.md).
    simplify it with the tests passing. Review the [design](DESIGN.md)
    and [accessibility checks](ACCESSIBILITY.md).
 3. Run `cargo fetch --locked` in the root and in `generate` to prepare both
-   lockfiles for offline work. Run `just test` from the root, or build the
-   [example](README.md) and run the following checks directly.
+   lockfiles for offline work. From the root, run `just lint` for rustfmt
+   and Clippy. Run `just test` separately to test the library and example,
+   build the Wasm guest and verify the generated bindings.
+
+To run these checks without just, build and test the [example](README.md)
+and run the following Cargo commands.
 
 ```sh
 cargo fmt --all --check
@@ -29,7 +33,10 @@ cargo run --locked --manifest-path generate/Cargo.toml -- --check
 For an intentional interface change, edit `plugin.wit` and regenerate
 bindings with `cargo run --locked --manifest-path generate/Cargo.toml`.
 Review the diff, rerun the tests and explain any guest migration.
-CI checks at least 80% line coverage on handwritten library code.
+The [Lint workflow](.github/workflows/lint.yml) also runs actionlint.
+The [Test workflow](.github/workflows/test.yml) checks publication with
+a dry run, reports full library coverage and requires at least 80% line
+coverage on handwritten library code.
 
 ## Sign off and open a pull request
 

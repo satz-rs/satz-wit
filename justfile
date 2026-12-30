@@ -2,12 +2,12 @@ default:
     @just --list
 
 # Check Rust style and lints
-check:
+lint:
     cargo fmt --all --check
     cargo clippy --locked --all-features --all-targets -- -D warnings
 
 # Test the library, build the Wasm guest and verify the bindings
-test: check
+test:
     cargo test --locked --lib
     cargo test --locked --lib --no-default-features --features build
     cargo test --locked --lib --all-features
