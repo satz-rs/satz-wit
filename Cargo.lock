@@ -93,6 +93,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "satz-hook-example"
+version = "0.1.0"
+dependencies = [
+ "satz-wit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "satz-wit"
 version = "0.1.0"
 dependencies = [

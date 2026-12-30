@@ -4,10 +4,14 @@ version = "0.1.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 description = "Rust bindings for the Satz WIT world"
+repository = "https://github.com/satz-rs/satz-wit"
 readme = "README.md"
-include = ["src/**", "docs/guide.md", "plugin.wit", "README.md", "LICENSE-APACHE", "NOTICE"]
+include = ["src/**", "plugin.wit", "README.md", "LICENSE-APACHE", "LICENSE-MIT"]
 
 [workspace]
+members = ["example"]
+default-members = ["."]
+exclude = ["generate"]
 
 [features]
 default = ["bindings"]
@@ -25,6 +29,11 @@ wit-bindgen = { optional = true, version = "=0.57.1", default-features = false, 
 [profile.dev]
 debug = 0
 incremental = false
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
 
 [lints.clippy]
 unwrap_used = "deny"

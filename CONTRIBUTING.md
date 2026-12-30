@@ -1,0 +1,87 @@
+# Contributing to satz-wit
+
+Read the [Code of Conduct](CODE_OF_CONDUCT.md).
+Use the bug, feature or accessibility form in Issues to discuss substantial
+changes. Send vulnerabilities through [private reporting](SECURITY.md).
+
+## Try a change
+
+1. Start from `master` and build the [example](README.md).
+   Inspect `.githooks/commit-msg` before enabling it. Check
+   `git config --get core.hooksPath` and existing hooks first. In a clone
+   without custom hooks run `git config --local core.hooksPath .githooks`.
+2. Reproduce the problem with a failing test, make the smallest fix, then
+   simplify it with the tests passing. Review the [design](DESIGN.md)
+   and [accessibility checks](ACCESSIBILITY.md).
+3. Run `cargo fetch --locked` in the root and in `generate` to prepare both
+   lockfiles for offline work. Run `just test` from the root, or build the
+   [example](README.md) and run the following checks directly.
+
+```sh
+cargo fmt --all --check
+cargo clippy --locked --all-features --all-targets -- -D warnings
+cargo test --locked --lib
+cargo test --locked --lib --no-default-features --features build
+cargo test --locked --lib --all-features
+cargo run --locked --manifest-path generate/Cargo.toml -- --check
+```
+
+For an intentional interface change, edit `plugin.wit` and regenerate
+bindings with `cargo run --locked --manifest-path generate/Cargo.toml`.
+Review the diff, rerun the tests and explain any guest migration.
+CI checks at least 80% line coverage on handwritten library code.
+
+## Sign off and open a pull request
+
+Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/).
+Make each commit one reviewable change. By signing off you certify the
+[Developer Certificate of Origin](https://developercertificate.org/) (DCO)
+and contribute under [MIT](LICENSE-MIT) OR [Apache-2.0](LICENSE-APACHE).
+
+```sh
+git commit -s -m "fix(metadata): reject duplicate exports"
+```
+
+Use `type(scope)!: description` for commits and pull request titles.
+Allowed types are `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`,
+`ci`, `chore`, `style` and `revert`. The scope is optional and accepts
+lowercase letters, digits and hyphens. If a custom hook exists, preserve it and
+call `.githooks/commit-msg "$1"` from the existing commit message hook.
+
+Describe the effect for plugin authors, link the issue and list checks run or
+skipped. Flag breaking changes with `!` or a `BREAKING CHANGE:` footer.
+Explain how existing guests can migrate.
+
+## Maintainer setup
+
+After the [commit workflow](.github/workflows/commit-messages.yml) runs on
+a pull request, open **Settings → Rules → Rulesets** in GitHub. Create a
+branch rule for the default branch and require pull requests and the
+**Conventional Commits** status check from GitHub Actions. Apply it without
+bypasses. Keep the final commit subject conventional when merging.
+
+Pin actions to full commits. Review changes to permissions, dependencies,
+hooks and [CODEOWNERS](.github/CODEOWNERS). Protect release tags and grant
+the release GitHub App write access to contents and pull requests. Configure
+`APP_ID` and `APP_PRIVATE_KEY` as Actions secrets. Protect the `crates-io`
+environment and store a scoped `CARGO_REGISTRY_TOKEN` there.
+
+## Releases
+
+Confirm the repository, signing identity and publishing rights before
+setting `RELEASES_ENABLED` to `true`. On default branch pushes, release-plz
+opens or updates a release pull request. Review its version and changelog.
+Keep the generated branch and `chore(release): vX.Y.Z` title. Run
+`cargo publish --locked --dry-run` to check packaging without uploading.
+
+Merging creates a tag and draft GitHub Release. Actions signs the assets
+and verifies the downloads and build provenance before publication.
+Publishing a stable release triggers a crates.io lookup. The protected job
+publishes only a missing version after comparing the attested archive with
+a clean package. Resolve registry errors before retrying.
+
+For reproducible builds, pin Git dependencies to a reviewed commit with
+`rev` and commit the guest lockfile. Record the tag, source commit and
+checksums for each release. Verify signatures and provenance against that
+commit and compare the standalone WIT with the copy in the crate. Repeat
+those checks and test host compatibility before upgrading or rolling back.

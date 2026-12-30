@@ -1,0 +1,53 @@
+name: Commit messages
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+  push:
+    branches: ['**']
+
+permissions:
+  contents: read
+
+jobs:
+  commits:
+    name: Conventional Commits${{ github.event_name == 'push' && ' (push)' || '' }}
+    if: github.event.deleted != true
+    runs-on: ubuntu-24.04
+    steps:
+      # Trust the base branch validator on pull requests. Fetch commit objects
+      # with the read-only checkout token without switching to the PR tree.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          fetch-depth: 0
+          sparse-checkout: .githooks
+      - name: Validate the title and every introduced commit
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          TITLE: ${{ github.event.pull_request.title }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ $EVENT == pull_request ]]; then
+            printf '%s\n' "$TITLE" | .githooks/commit-msg -
+          fi
+          ensure_commit() {
+            git cat-file -e "$1^{commit}" || git fetch --no-tags origin "$1"
+          }
+          ensure_commit "$HEAD_SHA"
+          range=("$HEAD_SHA")
+          if [[ $BASE != 0000000000000000000000000000000000000000 ]]; then
+            ensure_commit "$BASE"
+            range+=("^$BASE")
+          elif [[ $BRANCH != "$DEFAULT_BRANCH" ]]; then
+            range+=("^refs/remotes/origin/$DEFAULT_BRANCH")
+          fi
+          commits=$(git rev-list "${range[@]}")
+          for commit in $commits; do
+            echo "Checking $commit"
+            git log -1 --format=%B "$commit" | .githooks/commit-msg -
+          done
