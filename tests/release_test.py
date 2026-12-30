@@ -58,6 +58,15 @@ def git(root, *args):
     return subprocess.check_output(["git", "-C", root, *args], text=True).strip()
 
 
+def stage_example(source, destination):
+    import shutil
+    for name in INPUTS:
+        if name.startswith("example/"):
+            target = destination / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source / name, target)
+
+
 class Crate(unittest.TestCase):
     def test_stale_bindings(self):
         import shutil
@@ -79,10 +88,23 @@ class Crate(unittest.TestCase):
             self.assertIn("stale bindings", result.stderr)
             self.assertEqual((root / "src/bindings.rs").read_text(), "// stale")
 
+    def test_example_staging_excludes_generated_output(self):
+        (ROOT / "target").mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=ROOT / "target") as scratch:
+            source = Path(scratch) / "source"
+            for name in INPUTS | {"example/target/cache", "example/secret"}:
+                if name.startswith("example/"):
+                    path = source / name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text("test")
+            destination = Path(scratch) / "stage"
+            stage_example(source, destination)
+            self.assertEqual({str(path.relative_to(destination)) for path in destination.rglob("*")
+                              if path.is_file()}, {p for p in INPUTS if p.startswith("example/")})
+
     def test_delivery(self):
         import tarfile
         import os
-        import shutil
         import tomllib
         version = tomllib.loads((ROOT / "Cargo.toml").read_text())["package"]["version"]
         target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")).resolve()
@@ -106,7 +128,7 @@ class Crate(unittest.TestCase):
                 archive.extractall(scratch, filter="data")
             root = Path(scratch) / name
             self.assertEqual((root / "plugin.wit").read_bytes(), (ROOT / "plugin.wit").read_bytes())
-            shutil.copytree(ROOT / "example", root / "example")
+            stage_example(ROOT, root)
             subprocess.run(["cargo", "build", "--locked", "--release", "--offline",
                             "--target", "wasm32-unknown-unknown", "--target-dir", target],
                            cwd=root / "example", check=True)
