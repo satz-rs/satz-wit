@@ -10,6 +10,9 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - run: rustup target add wasm32-unknown-unknown
       - run: |
           cargo fetch --locked
@@ -18,7 +21,7 @@ jobs:
           cargo fmt --check
           cargo clippy --locked --all-features --all-targets -- -D warnings
           cargo test --locked --manifest-path example/Cargo.toml
-      - run: python3 -B tests/release_test.py
+      - run: node --test tests/release.test.mjs
       - run: cargo publish --locked --dry-run
       - uses: taiki-e/install-action@cargo-llvm-cov
       - run: cargo llvm-cov --locked --all-features --lib

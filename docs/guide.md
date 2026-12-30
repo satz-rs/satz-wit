@@ -4,7 +4,8 @@ Rust bindings and build helpers for the language-neutral Satz plugin interface.
 
 The crate version starts at 0.1.0. Other languages can generate bindings directly from the [WIT file](../plugin.wit) for `satz:plugin@0.3.0`. Use a Rust toolchain supporting edition 2024.
 
-Run `python3 -B tests/release_test.py` from the repository root with Git and Python 3.11 or newer.
+Run `node --test tests/release.test.mjs` from the repository root with Git, tar and Node.js 24.
+Node is only needed for maintainer checks and release previews.
 Before publication confirm the destination, owners and release rights, including the original MIT notice missing from the source checkout. No release is uploaded automatically.
 
 ## Build a document plugin
@@ -43,8 +44,8 @@ major. Apply only the largest increase. Documentation alone creates no
 release. Check the preview and create files in a new ignored directory.
 
 ```sh
-python3 -B release.py
-python3 -B release.py --out target/delivery
+node release.mjs
+node release.mjs --out target/delivery
 ```
 
 Record `target/delivery/release.json` independently for review. It names the intended tag,
@@ -66,6 +67,13 @@ Require the host to execute the guest and verify the transformed document
 and bad settings diagnostics before adopting any new release.
 
 ## Distribution
+
+The repository's `release-plz.toml` uses Git history for
+release pull requests and drafts a GitHub Release after merge. Registry
+publication is disabled. Check the proposed version against `node release.mjs`
+before merging, especially for breaking changes before 1.0. The local rule
+always requires a major bump for those changes. Hosted jobs are separate.
+
 
 The intended public channel is GitHub Releases with keyless Cosign signatures.
 These local previews are unsigned. The SHA-256 inventory only checks integrity
