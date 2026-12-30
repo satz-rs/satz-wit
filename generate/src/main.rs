@@ -28,7 +28,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     } else {
         &expected
     };
-    let mut source = checked_bindings(std::str::from_utf8(generated)?);
+    let mut source = checked_bindings(std::str::from_utf8(generated)?, "plugin");
     // One named world per capability. The generated bridge owns the ABI,
     // including post-return cleanup. Only the exported symbol varies.
     source.push_str("\n#[doc(hidden)]\n#[macro_export]\nmacro_rules! __satz_capability {\n");
@@ -83,8 +83,20 @@ fn main() -> Result<(), Box<dyn Error>> {
         .build()
         .generate(&mut resolve, id, &mut extra)?;
         let (_, generated) = extra.iter().next().ok_or("missing guest bindings")?;
-        source.push_str(&format!("\npub mod {module} {{\n"));
-        source.push_str(&checked_bindings(std::str::from_utf8(generated)?));
+        let docs = resolve.worlds[id]
+            .docs
+            .contents
+            .as_deref()
+            .ok_or("missing WIT world documentation")?;
+        source.push('\n');
+        for line in docs.lines() {
+            source.push_str(&format!("/// {line}\n"));
+        }
+        source.push_str(&format!("pub mod {module} {{\n"));
+        source.push_str(&checked_bindings(
+            std::str::from_utf8(generated)?,
+            world_name,
+        ));
         source.push_str("\n}\n");
     }
     fs::write(path, source)?;
@@ -108,9 +120,34 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn checked_bindings(source: &str) -> String {
+fn checked_bindings(source: &str, world: &str) -> String {
+    // wit-bindgen carries WIT item docs through, but creates these Rust-only
+    // traits, package namespaces and aliases without a corresponding WIT item.
+    let mut documented = String::with_capacity(source.len());
+    for line in source.lines() {
+        let item = line.trim_start();
+        if item.starts_with("pub trait Guest {") {
+            documented.push_str(&format!(
+                "/// Implement this trait to export the `{world}` world.\n"
+            ));
+        } else if item.starts_with("pub mod satz {") {
+            documented.push_str("/// WIT namespace containing the Satz plugin package.\n");
+        } else if item.starts_with("pub mod plugin {") {
+            documented.push_str("/// Shared interfaces from the `satz:plugin` package.\n");
+        } else if item.starts_with("pub type Context =") {
+            documented
+                .push_str("/// Settings and package files granted to this appearance export.\n");
+        } else if item.starts_with("pub type File =") {
+            documented
+                .push_str("/// A package resource or output asset with its content digest.\n");
+        } else if item.starts_with("pub type Problem =") {
+            documented.push_str("/// A failure reported by this appearance export.\n");
+        }
+        documented.push_str(line);
+        documented.push('\n');
+    }
     // Preserve the generated ABI checks and give failures useful context.
-    source
+    documented
         .replace(
             "String::from_utf8(bytes).unwrap()",
             r#"String::from_utf8(bytes).expect("canonical ABI string must be UTF-8")"#,

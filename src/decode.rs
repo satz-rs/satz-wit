@@ -8,6 +8,19 @@ use serde::de::{
 };
 use std::vec::IntoIter;
 
+/// Decodes exactly one metadata value into an owned Serde type.
+///
+/// Pass the nodes from the corresponding WIT world in depth-first order.
+/// A container's length or keys precede its children. The decoder moves
+/// text and keys into the visitor and checks skipped fields for malformed
+/// values. Structs require objects. An enum accepts a variant name or an
+/// object with one variant key and its payload.
+///
+/// # Errors
+///
+/// Returns a diagnostic string for missing, trailing or unconsumed values,
+/// duplicate keys, nonfinite numbers, a depth above 128 or a mismatch with
+/// `T`. The root is at depth zero. Serde errors may include input values.
 pub fn deserialize<T: DeserializeOwned>(nodes: Metadata) -> Result<T, String> {
     let mut nodes = nodes.into_iter();
     let value = T::deserialize(Cursor {

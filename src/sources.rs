@@ -1,12 +1,25 @@
-//! Build-time source inventory shared by guest builders and artifact verification.
+//! Read the files a guest package declares as build inputs.
+//!
+//! Use [`read`] to take the same snapshot for a build and for later verification.
 use std::{
     collections::BTreeMap,
     fs, io,
     path::{Component, Path},
 };
 
-/// Read only explicitly declared package files. Bind the list itself so changing
-/// the set of inputs invalidates the package even before a new file is read.
+/// Reads `build-inputs.txt` under `root` and returns file bytes keyed by relative path.
+///
+/// List one slash-separated path per line, without comments or blank lines.
+/// The returned map includes the original list bytes under `build-inputs.txt`,
+/// so even a change in the order of the lines is visible. Files outside
+/// the list are skipped.
+///
+/// # Errors
+///
+/// Returns [`std::io::ErrorKind::InvalidData`] for a non-UTF-8 list,
+/// duplicate entries, an entry for the list itself, or a path with empty,
+/// `.` or `..` components, backslashes or colons. Entries must resolve to
+/// regular files without symlinks below `root`. File access errors propagate.
 pub fn read(root: &Path) -> io::Result<BTreeMap<String, Vec<u8>>> {
     const LIST: &str = "build-inputs.txt";
     let invalid = |name: &str| {

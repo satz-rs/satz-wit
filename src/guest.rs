@@ -23,6 +23,10 @@ impl From<PluginError> for bindings::Problem {
     }
 }
 impl bindings::Reply {
+    /// Returns `output` with an empty list of used resources.
+    ///
+    /// If the operation read packaged files, add their paths to
+    /// [`used_resources`](Self::used_resources) before returning the reply.
     pub fn new(output: bindings::Output) -> Self {
         Self {
             output,
@@ -30,8 +34,42 @@ impl bindings::Reply {
         }
     }
 }
-/// Decode the settings granted to this operation into the plugin's own
-/// schema. Avoid echoing potentially private values in diagnostics.
+/// Decodes an operation's settings into an owned Rust type.
+///
+/// Pass [`Operation::settings`](crate::bindings::Operation::settings) as
+/// `grant`. The binding must request settings. Use Serde attributes on
+/// `T` to define defaults and decide whether to reject unknown keys.
+///
+/// # Errors
+///
+/// An absent grant returns [`PluginError::InvalidInput`]. Malformed metadata
+/// and schema mismatches return [`PluginError::Coded`] with code
+/// `invalid_settings`. The diagnostic omits the supplied values.
+///
+/// # Examples
+///
+/// ```
+/// use satz_wit::{PluginError, metadata, settings};
+///
+/// #[derive(serde::Deserialize)]
+/// struct Options {
+///     title: String,
+///     #[serde(default)]
+///     draft: bool,
+/// }
+///
+/// let grant = metadata::encode(serde_json::json!({"title": "Quick start"}))?;
+/// let options: Options = settings(Some(grant))?;
+/// assert_eq!(options.title, "Quick start");
+/// assert!(!options.draft);
+///
+/// let bad = metadata::encode(serde_json::json!({"title": 42}))?;
+/// assert!(matches!(
+///     settings::<Options>(Some(bad)),
+///     Err(PluginError::Coded("invalid_settings", _))
+/// ));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 pub fn settings<T: serde::de::DeserializeOwned>(
     grant: Option<bindings::Metadata>,
 ) -> Result<T, PluginError> {
@@ -44,25 +82,76 @@ pub fn settings<T: serde::de::DeserializeOwned>(
 }
 
 impl bindings::Operation {
-    /// Accept exactly the empty settings table, including its grant.
+    /// Returns true only for a granted empty object.
+    ///
+    /// A missing grant, an empty node list and a null value all return false.
     pub fn has_empty_settings(&self) -> bool {
         matches!(self.settings.as_deref(), Some([bindings::Node::Object(keys)]) if keys.is_empty())
     }
 }
 
-/// A structured error that a plugin can return.
+/// A guest failure that [`crate::exports!`] converts to a [`crate::bindings::Problem`].
+///
+/// The message reaches the host. Describe the affected field and how to
+/// correct it without including private values.
 #[derive(Debug, thiserror::Error)]
 pub enum PluginError {
-    /// The input was invalid or malformed.
+    /// Reports invalid input with code `plugin_error`. Converting a string
+    /// into a plugin error selects this variant.
     #[error("invalid input: {0}")]
     InvalidInput(String),
 
-    /// An error whose code the host should preserve in the WIT problem.
+    /// Preserves the supplied static code and human-readable message.
     #[error("{1}")]
     Coded(&'static str, String),
 }
 
-/// Connect the typed operation to the generated ABI.
+/// Implements [`crate::bindings::Guest`] for a plugin type and exports its operations.
+///
+/// Pass the name of a type with an `execute` function like the one below.
+/// On Wasm the generated wrappers expose the names declared in `build.rs`.
+/// Use [`crate::embed_manifest!`] once in the plugin crate to include that
+/// declaration. Native tests can call the same handler through the guest trait.
+///
+/// # Examples
+///
+/// A `parse-document` hook replaces a marker before Satz parses the page.
+///
+/// ```
+/// use satz_wit::bindings::{Document, Guest, Input, Operation, Output, Reply, Transformed};
+/// use satz_wit::PluginError;
+///
+/// struct Replace;
+///
+/// impl Replace {
+///     fn execute(call: Operation) -> Result<Reply, PluginError> {
+///         let Input::Transform(doc) = call.input else {
+///             return Err("document required".into());
+///         };
+///         Ok(Reply::new(Output::Document(Transformed {
+///             text: doc.text.replace("TODO", "DONE"),
+///             diagnostics: vec![],
+///         })))
+///     }
+/// }
+///
+/// satz_wit::exports!(Replace);
+///
+/// let reply = Replace::run(Operation {
+///     request_id: "ab".repeat(32),
+///     settings: None,
+///     resources: None,
+///     input: Input::Transform(Document {
+///         path: "page.md".into(),
+///         text: "TODO: write".into(),
+///     }),
+/// })?;
+/// let Output::Document(doc) = reply.output else {
+///     return Err("expected a document".into());
+/// };
+/// assert_eq!(doc.text, "DONE: write");
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[macro_export]
 macro_rules! exports {
     ($plugin:ident) => {
@@ -77,6 +166,11 @@ macro_rules! exports {
     };
 }
 
+/// Exports the named operations for a type that already implements [`crate::bindings::Guest`].
+///
+/// Pass the guest type name. A native build checks its `run` signature.
+/// A Wasm build includes `OUT_DIR/satz-exports.rs` generated by the build
+/// script. [`crate::exports!`] already invokes this macro for an `execute` handler.
 #[macro_export]
 macro_rules! export_capabilities {
     // Check the entry point signature when compiling the plugin for native tests.
@@ -97,7 +191,10 @@ macro_rules! export_capabilities {
     };
 }
 
-/// Embed the declaration generated by the plugin build script.
+/// Embeds `OUT_DIR/satz.plugin` in the Wasm custom section named `satz.plugin`.
+///
+/// Call `satz_wit::embed_manifest!()` once at module scope after configuring
+/// the builder in `build.rs`. Compilation fails if the declaration is missing.
 #[macro_export]
 macro_rules! embed_manifest {
     () => {
@@ -108,8 +205,13 @@ macro_rules! embed_manifest {
     };
 }
 
-/// Export typed WIT entry points without a build script. Add the package
-/// declaration to the compiled module with `satz plugins package`.
+/// Exports one named WIT entry point without a generated wrapper file.
+///
+/// Pass the guest type and an export string literal, for example
+/// `satz_wit::export_raw!(Replace, "parse-document")`. Implement the
+/// matching guest trait first. Diagram, layout, component and style
+/// exports have dedicated traits in [`crate::bindings`].
+/// Use `satz plugins package` to add the declaration to the compiled module.
 #[macro_export]
 macro_rules! export_raw {
     ($guest:ident, "describe-diagram") => {

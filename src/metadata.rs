@@ -1,15 +1,34 @@
-//! Open plugin settings and extension fields only. Operation records never use this codec.
+//! # Node order
+//!
+//! A metadata list stores one value in depth-first order.
+//! An array starts with its length. An object starts with its keys, followed
+//! by one value per key in the same order.
 use super::bindings::{Metadata, Node};
 use serde_json::Value;
 #[path = "decode.rs"]
 mod reader;
 pub use reader::deserialize;
 
+/// Consumes a JSON value and returns its owned WIT nodes.
+///
+/// Use [`encode_ref`] to keep the original value.
+///
+/// # Errors
+///
+/// Returns the same depth, length and number errors as [`encode_ref`].
 pub fn encode(value: Value) -> Result<Metadata, String> {
     encode_ref(&value)
 }
 
-/// Lower borrowed configuration into the owned WIT representation once.
+/// Borrows a JSON value and copies its strings and keys into owned nodes.
+///
+/// Nonnegative integers use unsigned nodes, negative integers use signed
+/// nodes, and floating-point values use real nodes.
+///
+/// # Errors
+///
+/// Returns a diagnostic if a node exceeds depth 128 (root at zero), an
+/// array length exceeds `u32::MAX`, or a number has no supported representation.
 pub fn encode_ref(value: &Value) -> Result<Metadata, String> {
     fn push(value: &Value, out: &mut Metadata, depth: usize) -> Result<(), String> {
         if depth > 128 {
@@ -53,6 +72,12 @@ pub fn encode_ref(value: &Value) -> Result<Metadata, String> {
     Ok(out)
 }
 
+/// Reconstructs one [`serde_json::Value`] from an owned WIT node list.
+///
+/// # Errors
+///
+/// Returns a diagnostic when [`deserialize`] rejects malformed or trailing
+/// data, duplicate keys, nonfinite numbers or excessive nesting.
 pub fn decode(nodes: Metadata) -> Result<Value, String> {
     deserialize(nodes)
 }

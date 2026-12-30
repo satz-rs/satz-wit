@@ -8,6 +8,9 @@ repository = "https://github.com/satz-rs/satz-wit"
 readme = "README.md"
 include = ["src/**", "plugin.wit", "README.md", "LICENSE-APACHE", "LICENSE-MIT"]
 
+[package.metadata.docs.rs]
+all-features = true
+
 [workspace]
 members = ["example"]
 default-members = ["."]

@@ -14,8 +14,8 @@ changes. Send vulnerabilities through [private reporting](SECURITY.md).
    simplify it with the tests passing. Review the [design](DESIGN.md)
    and [accessibility checks](ACCESSIBILITY.md).
 3. Run `cargo fetch --locked` in the root and in `generate` to prepare both
-   lockfiles for offline work. From the root, run `just lint` for rustfmt
-   and Clippy. Run `just test` separately to test the library and example,
+   lockfiles for offline work. From the root, run `just lint` for rustfmt,
+   Clippy and Rustdoc. Run `just test` to test the library and examples,
    build the Wasm guest and verify the generated bindings.
 
 To run these checks without just, build and test the [example](README.md)
@@ -27,7 +27,19 @@ cargo clippy --locked --all-features --all-targets -- -D warnings
 cargo test --locked --lib
 cargo test --locked --lib --no-default-features --features build
 cargo test --locked --lib --all-features
+cargo test --locked --doc --all-features
 cargo run --locked --manifest-path generate/Cargo.toml -- --check
+```
+
+Document public items and add runnable examples for new behavior.
+Check for missing documentation and broken links with each feature combination.
+The all-features build matches the API reference on docs.rs.
+
+```sh
+cargo rustdoc --locked --lib --no-default-features -- -D warnings -D missing-docs
+cargo rustdoc --locked --lib -- -D warnings -D missing-docs
+cargo rustdoc --locked --lib --no-default-features --features build -- -D warnings -D missing-docs
+cargo rustdoc --locked --lib --all-features -- -D warnings -D missing-docs
 ```
 
 For an intentional interface change, edit `plugin.wit` and regenerate

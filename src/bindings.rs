@@ -2,17 +2,24 @@
 // Options used:
 //   * additional derives ["serde::Serialize", "serde::Deserialize"]
 //   * pub-export-macro
-/// Only open-ended settings and metadata use this tree. Object keys and
-/// array lengths precede their children in depth-first order.
+/// One node in a depth-first encoding of an open-ended value.
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 pub enum Node {
+    /// An explicit null value, distinct from an absent grant.
     NullValue,
+    /// A logical true or false value.
     Boolean(bool),
+    /// A nonnegative integer in the unsigned 64-bit range.
     Unsigned(u64),
+    /// An integer in the signed 64-bit range.
     Signed(i64),
+    /// A finite double-precision number.
     Real(f64),
+    /// A string of Unicode text.
     Text(_rt::String),
+    /// Number of child values that follow, counting each nested value once.
     Array(u32),
+    /// Unique keys in the order of the child values that follow, one value per key.
     Object(_rt::Vec<_rt::String>),
 }
 impl ::core::fmt::Debug for Node {
@@ -29,12 +36,20 @@ impl ::core::fmt::Debug for Node {
         }
     }
 }
+/// One value in preorder. Each container precedes its children. Empty objects use one
+/// object node with no keys.
 pub type Metadata = _rt::Vec<Node>;
+/// File contents and metadata. No filesystem access is needed.
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 pub struct File {
+    /// Path relative to the package or output root. Separate segments with `/`.
+    /// Absolute paths and `..` segments are invalid.
     pub path: _rt::String,
+    /// Media type of the bytes, such as `text/css`.
     pub media_type: _rt::String,
+    /// Lowercase hexadecimal SHA-256 digest of the exact bytes.
     pub digest: _rt::String,
+    /// Complete file contents, with no text or base64 conversion.
     pub bytes: _rt::Vec<u8>,
 }
 impl ::core::fmt::Debug for File {
@@ -47,12 +62,18 @@ impl ::core::fmt::Debug for File {
             .finish()
     }
 }
+/// A rendered page as seen by a checker or index provider.
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 pub struct Page {
+    /// Opaque host identifier for this page. Preserve it in index results.
     pub page_id: _rt::String,
+    /// Public page URL supplied by the host.
     pub url: _rt::String,
+    /// Page title for display in results.
     pub title: _rt::String,
+    /// Rendered HTML, including the markup needed for inspection or extraction.
     pub html: _rt::String,
+    /// Lowercase hexadecimal SHA-256 digest of the UTF-8 HTML bytes.
     pub html_sha256: _rt::String,
 }
 impl ::core::fmt::Debug for Page {
@@ -66,11 +87,16 @@ impl ::core::fmt::Debug for Page {
             .finish()
     }
 }
+/// Copy the page identity unchanged when reporting index coverage.
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 pub struct PageIdentity {
+    /// Host identifier from the source page.
     pub page_id: _rt::String,
+    /// Public URL of that page.
     pub url: _rt::String,
+    /// Title from the same snapshot.
     pub title: _rt::String,
+    /// SHA-256 digest supplied with the rendered HTML.
     pub html_sha256: _rt::String,
 }
 impl ::core::fmt::Debug for PageIdentity {
@@ -83,12 +109,18 @@ impl ::core::fmt::Debug for PageIdentity {
             .finish()
     }
 }
+/// Complete client-side search output, including the browser code and its index.
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 pub struct IndexBundle {
+    /// Nonblank provider identifier without NUL characters.
     pub provider: _rt::String,
+    /// Browser client identity as exactly 64 ASCII hexadecimal digits.
     pub client_identity: _rt::String,
+    /// Relative path of the client entry point among the returned files.
     pub bootstrap_path: _rt::String,
+    /// If present, list each input page identity exactly once, in any order.
     pub indexed_pages: Option<_rt::Vec<PageIdentity>>,
+    /// Index data and client assets with distinct output paths.
     pub files: _rt::Vec<File>,
 }
 impl ::core::fmt::Debug for IndexBundle {
@@ -102,9 +134,12 @@ impl ::core::fmt::Debug for IndexBundle {
             .finish()
     }
 }
+/// Failure of the operation. Return this when there is no usable result.
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 pub struct Problem {
+    /// Stable machine-readable category that callers can match across messages.
     pub code: _rt::String,
+    /// Explain how to fix the failure without revealing private input.
     pub message: _rt::String,
 }
 impl ::core::fmt::Debug for Problem {
@@ -121,9 +156,12 @@ impl ::core::fmt::Display for Problem {
     }
 }
 impl ::core::error::Error for Problem {}
+/// Source text at one stage of the document pipeline.
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 pub struct Document {
+    /// Logical source path for identification and diagnostics.
     pub path: _rt::String,
+    /// Text before parsing, including any earlier transformations.
     pub text: _rt::String,
 }
 impl ::core::fmt::Debug for Document {
@@ -134,10 +172,14 @@ impl ::core::fmt::Debug for Document {
             .finish()
     }
 }
+/// A code block selected by a language claim.
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 pub struct CodeBlock {
+    /// Language label used to select the guest.
     pub language: _rt::String,
+    /// Original code or diagram text without block delimiters.
     pub source: _rt::String,
+    /// Requested output format when specified, such as `svg` or `png`.
     pub format: Option<_rt::String>,
 }
 impl ::core::fmt::Debug for CodeBlock {
@@ -149,9 +191,12 @@ impl ::core::fmt::Debug for CodeBlock {
             .finish()
     }
 }
+/// Rendered site snapshot supplied for a check.
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 pub struct Inspection {
+    /// Pages to inspect, including the search page when generated.
     pub pages: _rt::Vec<Page>,
+    /// Other site files available to the checker.
     pub assets: _rt::Vec<File>,
 }
 impl ::core::fmt::Debug for Inspection {
@@ -162,9 +207,12 @@ impl ::core::fmt::Debug for Inspection {
             .finish()
     }
 }
+/// The articles for a complete local search index.
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 pub struct IndexInput {
+    /// Site URL base path for constructing links to indexed content.
     pub base_path: _rt::String,
+    /// Articles in URL order. The generated search page is excluded.
     pub pages: _rt::Vec<Page>,
 }
 impl ::core::fmt::Debug for IndexInput {
@@ -175,9 +223,12 @@ impl ::core::fmt::Debug for IndexInput {
             .finish()
     }
 }
+/// Site configuration for a search client backed by an external service.
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 pub struct Online {
+    /// Site URL base path for resolving client assets and results.
     pub base_path: _rt::String,
+    /// Public search configuration. Never include secrets.
     pub configuration: Metadata,
 }
 impl ::core::fmt::Debug for Online {
@@ -188,11 +239,16 @@ impl ::core::fmt::Debug for Online {
             .finish()
     }
 }
+/// Site information supplied to a combined theme.
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 pub struct Site {
+    /// Configured title, if provided.
     pub title: Option<_rt::String>,
+    /// Site language when configured.
     pub language: Option<_rt::String>,
+    /// URL path under which the site is served, when specified.
     pub base_path: Option<_rt::String>,
+    /// Additional site metadata encoded as one tree.
     pub details: Metadata,
 }
 impl ::core::fmt::Debug for Site {
@@ -205,15 +261,24 @@ impl ::core::fmt::Debug for Site {
             .finish()
     }
 }
+/// Return the output case that corresponds to this input.
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 pub enum Input {
+    /// Rewrite document text in a source or parse hook.
     Transform(Document),
+    /// Transform the supplied asset bytes.
     Asset(File),
+    /// Present one code block or decline it.
     Compose(CodeBlock),
+    /// Present a sequence of blocks, retaining input order.
     Batch(_rt::Vec<CodeBlock>),
+    /// Check the rendered site and report findings.
     Inspect(Inspection),
+    /// Build a browser search index from rendered articles.
     Index(IndexInput),
+    /// Configure a search client for an external service.
     Configure(Online),
+    /// Supply a combined theme for this site.
     Theme(Site),
 }
 impl ::core::fmt::Debug for Input {
@@ -230,11 +295,17 @@ impl ::core::fmt::Debug for Input {
         }
     }
 }
+/// One request with only the settings and resources granted to this route.
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 pub struct Operation {
+    /// Opaque identity bound to the operation, input and visible grants. Echo it if
+    /// reporting input identity.
     pub request_id: _rt::String,
+    /// Granted settings tree. An absent grant differs from an empty object.
     pub settings: Option<Metadata>,
+    /// Granted package files. Absence means this route has no resource grant.
     pub resources: Option<_rt::Vec<File>>,
+    /// Value to process, selected by the named export.
     pub input: Input,
 }
 impl ::core::fmt::Debug for Operation {
@@ -247,10 +318,14 @@ impl ::core::fmt::Debug for Operation {
             .finish()
     }
 }
+/// Nonempty source range bounded by UTF-8 character boundaries.
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 pub struct Span {
+    /// Zero-based byte offset of the first included character.
     pub start: u32,
+    /// Exclusive byte offset after the last included character.
     pub end: u32,
+    /// One style class matching `[A-Za-z_][A-Za-z0-9_-]*`.
     pub class: _rt::String,
 }
 impl ::core::fmt::Debug for Span {
@@ -262,10 +337,13 @@ impl ::core::fmt::Debug for Span {
             .finish()
     }
 }
+/// Encoding of a rendered image.
 #[repr(u8)]
 #[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd, serde::Deserialize, serde::Serialize)]
 pub enum ImageFormat {
+    /// Scalable Vector Graphics with media type `image/svg+xml`.
     Svg,
+    /// Portable Network Graphics with media type `image/png`.
     Png,
 }
 impl ::core::fmt::Debug for ImageFormat {
@@ -293,10 +371,14 @@ impl ImageFormat {
     }
 }
 
+/// A locally rendered image. The host chooses its output path.
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 pub struct Image {
+    /// Encoding that matches the supplied bytes.
     pub format: ImageFormat,
+    /// Plain-text alternative describing the image. The host handles escaping.
     pub alt: _rt::String,
+    /// Complete encoded image, without a data URL prefix.
     pub bytes: _rt::Vec<u8>,
 }
 impl ::core::fmt::Debug for Image {
@@ -308,10 +390,15 @@ impl ::core::fmt::Debug for Image {
             .finish()
     }
 }
+/// How the host should display a code block.
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 pub enum Presentation {
+    /// Decline the block and let the host display escaped source.
     Unhandled,
+    /// Ordered, disjoint spans over the original text. Gaps retain plain text and
+    /// adjacent spans are allowed.
     StyledText(_rt::Vec<Span>),
+    /// Display the supplied image with its text alternative.
     Rendered(Image),
 }
 impl ::core::fmt::Debug for Presentation {
@@ -325,9 +412,12 @@ impl ::core::fmt::Debug for Presentation {
         }
     }
 }
+/// Named template that the host evaluates at render time.
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 pub struct Template {
+    /// Unique name used for entry selection and template references.
     pub name: _rt::String,
+    /// Template source text, with placeholders for data supplied by the host.
     pub source: _rt::String,
 }
 impl ::core::fmt::Debug for Template {
@@ -338,11 +428,16 @@ impl ::core::fmt::Debug for Template {
             .finish()
     }
 }
+/// Templates and assets supplied together by a combined theme.
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 pub struct ThemeBundle {
+    /// Named templates available to the renderer.
     pub templates: _rt::Vec<Template>,
+    /// Static files used by the theme.
     pub assets: _rt::Vec<File>,
+    /// Name of the returned template used for ordinary pages.
     pub page_template: _rt::String,
+    /// Optional name of the returned template used for a search page.
     pub search_template: Option<_rt::String>,
 }
 impl ::core::fmt::Debug for ThemeBundle {
@@ -355,9 +450,12 @@ impl ::core::fmt::Debug for ThemeBundle {
             .finish()
     }
 }
+/// Browser-facing configuration and files for an external search service.
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 pub struct Configured {
+    /// Echo `online.configuration` exactly. The host rejects a different value.
     pub public_configuration: Metadata,
+    /// Client assets to publish with the site.
     pub files: _rt::Vec<File>,
 }
 impl ::core::fmt::Debug for Configured {
@@ -368,12 +466,18 @@ impl ::core::fmt::Debug for Configured {
             .finish()
     }
 }
+/// A finding returned alongside a usable result.
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 pub struct Diagnostic {
+    /// Stable identifier for the rule or condition.
     pub code: _rt::String,
+    /// One of `error`, `warning` or `information`.
     pub severity: _rt::String,
+    /// Human-readable description of the finding.
     pub message: _rt::String,
+    /// Optional guidance for resolving it.
     pub hint: Option<_rt::String>,
+    /// Optional phase label. The host attributes the diagnostic to the active phase.
     pub phase: Option<_rt::String>,
 }
 impl ::core::fmt::Debug for Diagnostic {
@@ -387,10 +491,14 @@ impl ::core::fmt::Debug for Diagnostic {
             .finish()
     }
 }
+/// Results of inspecting a rendered site. A completed check can report errors.
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 pub struct Report {
+    /// Optional copy of the operation's opaque request ID for correlating results.
     pub input_identity: Option<_rt::String>,
+    /// Findings from the check, empty when there are none.
     pub diagnostics: _rt::Vec<Diagnostic>,
+    /// Provider-specific structured details encoded as one metadata value.
     pub details: Metadata,
 }
 impl ::core::fmt::Debug for Report {
@@ -402,9 +510,12 @@ impl ::core::fmt::Debug for Report {
             .finish()
     }
 }
+/// Document replacement returned to the next processing stage.
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 pub struct Transformed {
+    /// Full replacement text, including any portions left unchanged.
     pub text: _rt::String,
+    /// Findings associated with the transformation.
     pub diagnostics: _rt::Vec<Diagnostic>,
 }
 impl ::core::fmt::Debug for Transformed {
@@ -415,10 +526,14 @@ impl ::core::fmt::Debug for Transformed {
             .finish()
     }
 }
+/// Replacement content for the requested asset.
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 pub struct TransformedAsset {
+    /// Media type of the replacement bytes.
     pub media_type: _rt::String,
+    /// Complete replacement file contents.
     pub bytes: _rt::Vec<u8>,
+    /// Findings associated with this asset.
     pub diagnostics: _rt::Vec<Diagnostic>,
 }
 impl ::core::fmt::Debug for TransformedAsset {
@@ -430,15 +545,24 @@ impl ::core::fmt::Debug for TransformedAsset {
             .finish()
     }
 }
+/// Successful operation result. Its case must match the request payload.
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 pub enum Output {
+    /// Replacement document for `transform`.
     Document(Transformed),
+    /// Replacement file contents for `asset`.
     Asset(TransformedAsset),
+    /// Presentation for a single `compose` request.
     CodeBlock(Presentation),
+    /// One presentation per input block, in the same order.
     Batch(_rt::Vec<Presentation>),
+    /// Findings and details for `inspect`.
     Checked(Report),
+    /// Search index and browser client for `index`.
     Indexed(IndexBundle),
+    /// Public client configuration and files for `configure`.
     Configured(Configured),
+    /// Templates and assets for `theme`.
     Theme(ThemeBundle),
 }
 impl ::core::fmt::Debug for Output {
@@ -455,9 +579,12 @@ impl ::core::fmt::Debug for Output {
         }
     }
 }
+/// A completed request and the resource dependencies it used.
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 pub struct Reply {
+    /// Result matching this operation's input case.
     pub output: Output,
+    /// List only granted resource paths read by this call, or none if unused.
     pub used_resources: _rt::Vec<_rt::String>,
 }
 impl ::core::fmt::Debug for Reply {
@@ -3596,7 +3723,9 @@ pub unsafe fn __post_return_run<T_: Guest>(arg0: *mut u8) {
         }
     }
 }
+/// Implement this trait to export the `plugin` world.
 pub trait Guest {
+    /// Return the matching output and resource paths, or a problem on failure.
     #[allow(async_fn_in_trait)]
     fn run(call: Operation) -> Result<Reply, Problem>;
 }
@@ -4757,21 +4886,30 @@ macro_rules! __satz_capability {
     };
 }
 
+/// An `index-pages` provider may export both functions together.
+/// Each call uses a fresh guest instance.
 pub mod incremental {
     // Generated by `wit-bindgen` 0.57.1. DO NOT EDIT!
     // Options used:
     //   * pub-export-macro
-    /// Only open-ended settings and metadata use this tree. Object keys and
-    /// array lengths precede their children in depth-first order.
+    /// One node in a depth-first encoding of an open-ended value.
     #[derive(Clone)]
     pub enum Node {
+        /// An explicit null value, distinct from an absent grant.
         NullValue,
+        /// A logical true or false value.
         Boolean(bool),
+        /// A nonnegative integer in the unsigned 64-bit range.
         Unsigned(u64),
+        /// An integer in the signed 64-bit range.
         Signed(i64),
+        /// A finite double-precision number.
         Real(f64),
+        /// A string of Unicode text.
         Text(_rt::String),
+        /// Number of child values that follow, counting each nested value once.
         Array(u32),
+        /// Unique keys in the order of the child values that follow, one value per key.
         Object(_rt::Vec<_rt::String>),
     }
     impl ::core::fmt::Debug for Node {
@@ -4788,12 +4926,20 @@ pub mod incremental {
             }
         }
     }
+    /// One value in preorder. Each container precedes its children. Empty objects use one
+    /// object node with no keys.
     pub type Metadata = _rt::Vec<Node>;
+    /// File contents and metadata. No filesystem access is needed.
     #[derive(Clone)]
     pub struct File {
+        /// Path relative to the package or output root. Separate segments with `/`.
+        /// Absolute paths and `..` segments are invalid.
         pub path: _rt::String,
+        /// Media type of the bytes, such as `text/css`.
         pub media_type: _rt::String,
+        /// Lowercase hexadecimal SHA-256 digest of the exact bytes.
         pub digest: _rt::String,
+        /// Complete file contents, with no text or base64 conversion.
         pub bytes: _rt::Vec<u8>,
     }
     impl ::core::fmt::Debug for File {
@@ -4806,12 +4952,18 @@ pub mod incremental {
                 .finish()
         }
     }
+    /// A rendered page as seen by a checker or index provider.
     #[derive(Clone)]
     pub struct Page {
+        /// Opaque host identifier for this page. Preserve it in index results.
         pub page_id: _rt::String,
+        /// Public page URL supplied by the host.
         pub url: _rt::String,
+        /// Page title for display in results.
         pub title: _rt::String,
+        /// Rendered HTML, including the markup needed for inspection or extraction.
         pub html: _rt::String,
+        /// Lowercase hexadecimal SHA-256 digest of the UTF-8 HTML bytes.
         pub html_sha256: _rt::String,
     }
     impl ::core::fmt::Debug for Page {
@@ -4825,11 +4977,16 @@ pub mod incremental {
                 .finish()
         }
     }
+    /// Copy the page identity unchanged when reporting index coverage.
     #[derive(Clone)]
     pub struct PageIdentity {
+        /// Host identifier from the source page.
         pub page_id: _rt::String,
+        /// Public URL of that page.
         pub url: _rt::String,
+        /// Title from the same snapshot.
         pub title: _rt::String,
+        /// SHA-256 digest supplied with the rendered HTML.
         pub html_sha256: _rt::String,
     }
     impl ::core::fmt::Debug for PageIdentity {
@@ -4842,12 +4999,18 @@ pub mod incremental {
                 .finish()
         }
     }
+    /// Complete client-side search output, including the browser code and its index.
     #[derive(Clone)]
     pub struct IndexBundle {
+        /// Nonblank provider identifier without NUL characters.
         pub provider: _rt::String,
+        /// Browser client identity as exactly 64 ASCII hexadecimal digits.
         pub client_identity: _rt::String,
+        /// Relative path of the client entry point among the returned files.
         pub bootstrap_path: _rt::String,
+        /// If present, list each input page identity exactly once, in any order.
         pub indexed_pages: Option<_rt::Vec<PageIdentity>>,
+        /// Index data and client assets with distinct output paths.
         pub files: _rt::Vec<File>,
     }
     impl ::core::fmt::Debug for IndexBundle {
@@ -4861,9 +5024,12 @@ pub mod incremental {
                 .finish()
         }
     }
+    /// Failure of the operation. Return this when there is no usable result.
     #[derive(Clone)]
     pub struct Problem {
+        /// Stable machine-readable category that callers can match across messages.
         pub code: _rt::String,
+        /// Explain how to fix the failure without revealing private input.
         pub message: _rt::String,
     }
     impl ::core::fmt::Debug for Problem {
@@ -4880,10 +5046,14 @@ pub mod incremental {
         }
     }
     impl ::core::error::Error for Problem {}
+    /// Extraction and assembly share the same `index-pages` grants.
     #[derive(Clone)]
     pub struct IndexContext {
+        /// Site URL base path used for this index.
         pub base_path: _rt::String,
+        /// Settings visible to the index provider, absent without a grant.
         pub settings: Option<Metadata>,
+        /// Package files visible to the index provider, absent without a grant.
         pub resources: Option<_rt::Vec<File>>,
     }
     impl ::core::fmt::Debug for IndexContext {
@@ -4895,9 +5065,12 @@ pub mod incremental {
                 .finish()
         }
     }
+    /// Private cache entry for one article. Ignore other pages when computing its bytes.
     #[derive(Clone)]
     pub struct Contribution {
+        /// Exact identity of the page that produced these bytes.
         pub owner: PageIdentity,
+        /// Provider-defined bytes that a fresh guest instance can decode during assembly.
         pub data: _rt::Vec<u8>,
     }
     impl ::core::fmt::Debug for Contribution {
@@ -4908,9 +5081,12 @@ pub mod incremental {
                 .finish()
         }
     }
+    /// The cache entries produced by one batch.
     #[derive(Clone)]
     pub struct Extraction {
+        /// One contribution per input page in the same order.
         pub items: _rt::Vec<Contribution>,
+        /// Paths of granted files read while processing this batch.
         pub used_resources: _rt::Vec<_rt::String>,
     }
     impl ::core::fmt::Debug for Extraction {
@@ -4921,9 +5097,12 @@ pub mod incremental {
                 .finish()
         }
     }
+    /// The complete output assembled from current and cached contributions.
     #[derive(Clone)]
     pub struct BuiltIndex {
+        /// Publishable search files and the identities of the articles they cover.
         pub bundle: IndexBundle,
+        /// Paths of granted files read during assembly.
         pub used_resources: _rt::Vec<_rt::String>,
     }
     impl ::core::fmt::Debug for BuiltIndex {
@@ -6244,12 +6423,17 @@ pub mod incremental {
             }
         }
     }
+    /// Implement this trait to export the `incremental-index` world.
     pub trait Guest {
+        /// Extract each article independently in input order. Return a problem if any page
+        /// fails. Batch boundaries must not affect the bytes.
         #[allow(async_fn_in_trait)]
         fn extract_pages(
             config: IndexContext,
             pages: _rt::Vec<Page>,
         ) -> Result<Extraction, Problem>;
+        /// Build the entire index from contributions in URL order, including an empty list
+        /// for an empty site. Return a problem if the entries cannot be assembled.
         #[allow(async_fn_in_trait)]
         fn assemble_index(
             config: IndexContext,
@@ -6419,16 +6603,23 @@ l-index-with-all-of-its-exports-removed@0.3.0\x04\0\x0b7\x01\01incremental-index
     }
 }
 
+/// Supply the page structure independently of the visual styles.
 pub mod layout {
     // Generated by `wit-bindgen` 0.57.1. DO NOT EDIT!
     // Options used:
     //   * pub-export-macro
+    /// Settings and package files granted to this appearance export.
     pub type Context = satz::plugin::appearance::Context;
+    /// A package resource or output asset with its content digest.
     pub type File = satz::plugin::appearance::File;
+    /// A failure reported by this appearance export.
     pub type Problem = satz::plugin::appearance::Problem;
+    /// Named template that the host evaluates at render time.
     #[derive(Clone)]
     pub struct Template {
+        /// Unique name used for entry selection and template references.
         pub name: _rt::String,
+        /// Template source text, with placeholders for data supplied by the host.
         pub source: _rt::String,
     }
     impl ::core::fmt::Debug for Template {
@@ -6439,11 +6630,16 @@ pub mod layout {
                 .finish()
         }
     }
+    /// Structural templates and files for the host renderer.
     #[derive(Clone)]
     pub struct LayoutBundle {
+        /// Templates with distinct names that the host can resolve.
         pub templates: _rt::Vec<Template>,
+        /// Name of a returned template for ordinary pages.
         pub page_template: _rt::String,
+        /// Optional template name for the search page.
         pub search_template: Option<_rt::String>,
+        /// Structural assets with distinct output paths.
         pub assets: _rt::Vec<File>,
     }
     impl ::core::fmt::Debug for LayoutBundle {
@@ -6999,7 +7195,9 @@ pub mod layout {
             }
         }
     }
+    /// Implement this trait to export the `layout` world.
     pub trait Guest {
+        /// Return the templates and entry names or report a layout problem.
         #[allow(async_fn_in_trait)]
         fn supply_layout(grant: Context) -> Result<LayoutBundle, Problem>;
     }
@@ -7027,10 +7225,11 @@ pub mod layout {
     static mut _RET_AREA: _RetArea =
         _RetArea([::core::mem::MaybeUninit::uninit(); 10 * ::core::mem::size_of::<*const u8>()]);
     #[allow(dead_code, clippy::all)]
+    /// WIT namespace containing the Satz plugin package.
     pub mod satz {
+        /// Shared interfaces from the `satz:plugin` package.
         pub mod plugin {
-            /// Appearance operations are independent of page content. The host resolves
-            /// site data at render time. A package can export one or more appearance operations.
+            /// Shared appearance types. The host resolves page data when rendering templates.
             #[allow(dead_code, async_fn_in_trait, unused_imports, clippy::all)]
             pub mod appearance {
                 #[used]
@@ -7039,17 +7238,24 @@ pub mod layout {
                     super::super::super::__link_custom_section_describing_imports;
 
                 use super::super::super::_rt;
-                /// Only open-ended settings and metadata use this tree. Object keys and
-                /// array lengths precede their children in depth-first order.
+                /// One node in a depth-first encoding of an open-ended value.
                 #[derive(Clone)]
                 pub enum Node {
+                    /// An explicit null value, distinct from an absent grant.
                     NullValue,
+                    /// A logical true or false value.
                     Boolean(bool),
+                    /// A nonnegative integer in the unsigned 64-bit range.
                     Unsigned(u64),
+                    /// An integer in the signed 64-bit range.
                     Signed(i64),
+                    /// A finite double-precision number.
                     Real(f64),
+                    /// A string of Unicode text.
                     Text(_rt::String),
+                    /// Number of child values that follow, counting each nested value once.
                     Array(u32),
+                    /// Unique keys in the order of the child values that follow, one value per key.
                     Object(_rt::Vec<_rt::String>),
                 }
                 impl ::core::fmt::Debug for Node {
@@ -7066,12 +7272,20 @@ pub mod layout {
                         }
                     }
                 }
+                /// One value in preorder. Each container precedes its children. Empty objects use one
+                /// object node with no keys.
                 pub type Metadata = _rt::Vec<Node>;
+                /// File contents and metadata. No filesystem access is needed.
                 #[derive(Clone)]
                 pub struct File {
+                    /// Path relative to the package or output root. Separate segments with `/`.
+                    /// Absolute paths and `..` segments are invalid.
                     pub path: _rt::String,
+                    /// Media type of the bytes, such as `text/css`.
                     pub media_type: _rt::String,
+                    /// Lowercase hexadecimal SHA-256 digest of the exact bytes.
                     pub digest: _rt::String,
+                    /// Complete file contents, with no text or base64 conversion.
                     pub bytes: _rt::Vec<u8>,
                 }
                 impl ::core::fmt::Debug for File {
@@ -7084,9 +7298,12 @@ pub mod layout {
                             .finish()
                     }
                 }
+                /// Failure of the operation. Return this when there is no usable result.
                 #[derive(Clone)]
                 pub struct Problem {
+                    /// Stable machine-readable category that callers can match across messages.
                     pub code: _rt::String,
+                    /// Explain how to fix the failure without revealing private input.
                     pub message: _rt::String,
                 }
                 impl ::core::fmt::Debug for Problem {
@@ -7103,9 +7320,12 @@ pub mod layout {
                     }
                 }
                 impl ::core::error::Error for Problem {}
+                /// Grants for one appearance export. Page content stays with the renderer.
                 #[derive(Clone)]
                 pub struct Context {
+                    /// Granted settings can be empty. Absence means no settings grant.
                     pub settings: Option<Metadata>,
+                    /// Package files available to this export, absent without a resource grant.
                     pub resources: Option<_rt::Vec<File>>,
                 }
                 impl ::core::fmt::Debug for Context {
@@ -7245,15 +7465,22 @@ emoved\x03\0\0\0G\x09producers\x01\x0cprocessed-by\x02\x0dwit-component\x070.247
     }
 }
 
+/// Supply visual assets for use with a separate layout.
 pub mod styles {
     // Generated by `wit-bindgen` 0.57.1. DO NOT EDIT!
     // Options used:
     //   * pub-export-macro
+    /// Settings and package files granted to this appearance export.
     pub type Context = satz::plugin::appearance::Context;
+    /// A package resource or output asset with its content digest.
     pub type File = satz::plugin::appearance::File;
+    /// A failure reported by this appearance export.
     pub type Problem = satz::plugin::appearance::Problem;
+    /// Visual assets that can be paired with a layout.
     #[derive(Clone)]
     pub struct VisualBundle {
+        /// CSS, WOFF2, TTF, PNG, JPEG or WebP with matching extensions and media types. Font
+        /// licenses may use `text/plain` at `fonts/*.txt`.
         pub assets: _rt::Vec<File>,
     }
     impl ::core::fmt::Debug for VisualBundle {
@@ -7671,7 +7898,9 @@ pub mod styles {
             }
         }
     }
+    /// Implement this trait to export the `styles` world.
     pub trait Guest {
+        /// Return the visual files for these grants or report a style problem.
         #[allow(async_fn_in_trait)]
         fn supply_styles(grant: Context) -> Result<VisualBundle, Problem>;
     }
@@ -7699,10 +7928,11 @@ pub mod styles {
     static mut _RET_AREA: _RetArea =
         _RetArea([::core::mem::MaybeUninit::uninit(); 5 * ::core::mem::size_of::<*const u8>()]);
     #[allow(dead_code, clippy::all)]
+    /// WIT namespace containing the Satz plugin package.
     pub mod satz {
+        /// Shared interfaces from the `satz:plugin` package.
         pub mod plugin {
-            /// Appearance operations are independent of page content. The host resolves
-            /// site data at render time. A package can export one or more appearance operations.
+            /// Shared appearance types. The host resolves page data when rendering templates.
             #[allow(dead_code, async_fn_in_trait, unused_imports, clippy::all)]
             pub mod appearance {
                 #[used]
@@ -7711,17 +7941,24 @@ pub mod styles {
                     super::super::super::__link_custom_section_describing_imports;
 
                 use super::super::super::_rt;
-                /// Only open-ended settings and metadata use this tree. Object keys and
-                /// array lengths precede their children in depth-first order.
+                /// One node in a depth-first encoding of an open-ended value.
                 #[derive(Clone)]
                 pub enum Node {
+                    /// An explicit null value, distinct from an absent grant.
                     NullValue,
+                    /// A logical true or false value.
                     Boolean(bool),
+                    /// A nonnegative integer in the unsigned 64-bit range.
                     Unsigned(u64),
+                    /// An integer in the signed 64-bit range.
                     Signed(i64),
+                    /// A finite double-precision number.
                     Real(f64),
+                    /// A string of Unicode text.
                     Text(_rt::String),
+                    /// Number of child values that follow, counting each nested value once.
                     Array(u32),
+                    /// Unique keys in the order of the child values that follow, one value per key.
                     Object(_rt::Vec<_rt::String>),
                 }
                 impl ::core::fmt::Debug for Node {
@@ -7738,12 +7975,20 @@ pub mod styles {
                         }
                     }
                 }
+                /// One value in preorder. Each container precedes its children. Empty objects use one
+                /// object node with no keys.
                 pub type Metadata = _rt::Vec<Node>;
+                /// File contents and metadata. No filesystem access is needed.
                 #[derive(Clone)]
                 pub struct File {
+                    /// Path relative to the package or output root. Separate segments with `/`.
+                    /// Absolute paths and `..` segments are invalid.
                     pub path: _rt::String,
+                    /// Media type of the bytes, such as `text/css`.
                     pub media_type: _rt::String,
+                    /// Lowercase hexadecimal SHA-256 digest of the exact bytes.
                     pub digest: _rt::String,
+                    /// Complete file contents, with no text or base64 conversion.
                     pub bytes: _rt::Vec<u8>,
                 }
                 impl ::core::fmt::Debug for File {
@@ -7756,9 +8001,12 @@ pub mod styles {
                             .finish()
                     }
                 }
+                /// Failure of the operation. Return this when there is no usable result.
                 #[derive(Clone)]
                 pub struct Problem {
+                    /// Stable machine-readable category that callers can match across messages.
                     pub code: _rt::String,
+                    /// Explain how to fix the failure without revealing private input.
                     pub message: _rt::String,
                 }
                 impl ::core::fmt::Debug for Problem {
@@ -7775,9 +8023,12 @@ pub mod styles {
                     }
                 }
                 impl ::core::error::Error for Problem {}
+                /// Grants for one appearance export. Page content stays with the renderer.
                 #[derive(Clone)]
                 pub struct Context {
+                    /// Granted settings can be empty. Absence means no settings grant.
                     pub settings: Option<Metadata>,
+                    /// Package files available to this export, absent without a resource grant.
                     pub resources: Option<_rt::Vec<File>>,
                 }
                 impl ::core::fmt::Debug for Context {
@@ -7914,16 +8165,23 @@ les-with-all-of-its-exports-removed\x03\0\0\0G\x09producers\x01\x0cprocessed-by\
     }
 }
 
+/// Supply reusable template fragments and their assets.
 pub mod components {
     // Generated by `wit-bindgen` 0.57.1. DO NOT EDIT!
     // Options used:
     //   * pub-export-macro
+    /// Settings and package files granted to this appearance export.
     pub type Context = satz::plugin::appearance::Context;
+    /// A package resource or output asset with its content digest.
     pub type File = satz::plugin::appearance::File;
+    /// A failure reported by this appearance export.
     pub type Problem = satz::plugin::appearance::Problem;
+    /// Named template that the host evaluates at render time.
     #[derive(Clone)]
     pub struct Template {
+        /// Unique name used for entry selection and template references.
         pub name: _rt::String,
+        /// Template source text, with placeholders for data supplied by the host.
         pub source: _rt::String,
     }
     impl ::core::fmt::Debug for Template {
@@ -7934,9 +8192,12 @@ pub mod components {
                 .finish()
         }
     }
+    /// Reusable fragments that a layout can include by name.
     #[derive(Clone)]
     pub struct ComponentBundle {
+        /// At least one named template. Names must end in `.html` and cannot start with `@`.
         pub templates: _rt::Vec<Template>,
+        /// Ordered assets. Use `text/javascript` for `.js` and `.mjs` files.
         pub assets: _rt::Vec<File>,
     }
     impl ::core::fmt::Debug for ComponentBundle {
@@ -8432,7 +8693,9 @@ pub mod components {
             }
         }
     }
+    /// Implement this trait to export the `components` world.
     pub trait Guest {
+        /// Return named components and their files or report a problem.
         #[allow(async_fn_in_trait)]
         fn supply_components(grant: Context) -> Result<ComponentBundle, Problem>;
     }
@@ -8460,10 +8723,11 @@ pub mod components {
     static mut _RET_AREA: _RetArea =
         _RetArea([::core::mem::MaybeUninit::uninit(); 5 * ::core::mem::size_of::<*const u8>()]);
     #[allow(dead_code, clippy::all)]
+    /// WIT namespace containing the Satz plugin package.
     pub mod satz {
+        /// Shared interfaces from the `satz:plugin` package.
         pub mod plugin {
-            /// Appearance operations are independent of page content. The host resolves
-            /// site data at render time. A package can export one or more appearance operations.
+            /// Shared appearance types. The host resolves page data when rendering templates.
             #[allow(dead_code, async_fn_in_trait, unused_imports, clippy::all)]
             pub mod appearance {
                 #[used]
@@ -8472,17 +8736,24 @@ pub mod components {
                     super::super::super::__link_custom_section_describing_imports;
 
                 use super::super::super::_rt;
-                /// Only open-ended settings and metadata use this tree. Object keys and
-                /// array lengths precede their children in depth-first order.
+                /// One node in a depth-first encoding of an open-ended value.
                 #[derive(Clone)]
                 pub enum Node {
+                    /// An explicit null value, distinct from an absent grant.
                     NullValue,
+                    /// A logical true or false value.
                     Boolean(bool),
+                    /// A nonnegative integer in the unsigned 64-bit range.
                     Unsigned(u64),
+                    /// An integer in the signed 64-bit range.
                     Signed(i64),
+                    /// A finite double-precision number.
                     Real(f64),
+                    /// A string of Unicode text.
                     Text(_rt::String),
+                    /// Number of child values that follow, counting each nested value once.
                     Array(u32),
+                    /// Unique keys in the order of the child values that follow, one value per key.
                     Object(_rt::Vec<_rt::String>),
                 }
                 impl ::core::fmt::Debug for Node {
@@ -8499,12 +8770,20 @@ pub mod components {
                         }
                     }
                 }
+                /// One value in preorder. Each container precedes its children. Empty objects use one
+                /// object node with no keys.
                 pub type Metadata = _rt::Vec<Node>;
+                /// File contents and metadata. No filesystem access is needed.
                 #[derive(Clone)]
                 pub struct File {
+                    /// Path relative to the package or output root. Separate segments with `/`.
+                    /// Absolute paths and `..` segments are invalid.
                     pub path: _rt::String,
+                    /// Media type of the bytes, such as `text/css`.
                     pub media_type: _rt::String,
+                    /// Lowercase hexadecimal SHA-256 digest of the exact bytes.
                     pub digest: _rt::String,
+                    /// Complete file contents, with no text or base64 conversion.
                     pub bytes: _rt::Vec<u8>,
                 }
                 impl ::core::fmt::Debug for File {
@@ -8517,9 +8796,12 @@ pub mod components {
                             .finish()
                     }
                 }
+                /// Failure of the operation. Return this when there is no usable result.
                 #[derive(Clone)]
                 pub struct Problem {
+                    /// Stable machine-readable category that callers can match across messages.
                     pub code: _rt::String,
+                    /// Explain how to fix the failure without revealing private input.
                     pub message: _rt::String,
                 }
                 impl ::core::fmt::Debug for Problem {
@@ -8536,9 +8818,12 @@ pub mod components {
                     }
                 }
                 impl ::core::error::Error for Problem {}
+                /// Grants for one appearance export. Page content stays with the renderer.
                 #[derive(Clone)]
                 pub struct Context {
+                    /// Granted settings can be empty. Absence means no settings grant.
                     pub settings: Option<Metadata>,
+                    /// Package files available to this export, absent without a resource grant.
                     pub resources: Option<_rt::Vec<File>>,
                 }
                 impl ::core::fmt::Debug for Context {
@@ -8677,19 +8962,29 @@ processed-by\x02\x0dwit-component\x070.247.0\x10wit-bindgen-rust\x060.57.1";
     }
 }
 
+/// Describe diagram delivery without giving the guest network or file access.
 pub mod diagram {
     // Generated by `wit-bindgen` 0.57.1. DO NOT EDIT!
     // Options used:
     //   * pub-export-macro
+    /// One node in a depth-first encoding of an open-ended value.
     #[derive(Clone)]
     pub enum Node {
+        /// An explicit null value, distinct from an absent grant.
         NullValue,
+        /// A logical true or false value.
         Boolean(bool),
+        /// A nonnegative integer in the unsigned 64-bit range.
         Unsigned(u64),
+        /// An integer in the signed 64-bit range.
         Signed(i64),
+        /// A finite double-precision number.
         Real(f64),
+        /// A string of Unicode text.
         Text(_rt::String),
+        /// Number of child values that follow, counting each nested value once.
         Array(u32),
+        /// Unique keys in the order of the child values that follow, one value per key.
         Object(_rt::Vec<_rt::String>),
     }
     impl ::core::fmt::Debug for Node {
@@ -8706,10 +9001,15 @@ pub mod diagram {
             }
         }
     }
+    /// One value in preorder. Each container precedes its children. Empty objects use one
+    /// object node with no keys.
     pub type Metadata = _rt::Vec<Node>;
+    /// Failure of the operation. Return this when there is no usable result.
     #[derive(Clone)]
     pub struct Problem {
+        /// Stable machine-readable category that callers can match across messages.
         pub code: _rt::String,
+        /// Explain how to fix the failure without revealing private input.
         pub message: _rt::String,
     }
     impl ::core::fmt::Debug for Problem {
@@ -8726,10 +9026,14 @@ pub mod diagram {
         }
     }
     impl ::core::error::Error for Problem {}
+    /// A code block selected by a language claim.
     #[derive(Clone)]
     pub struct CodeBlock {
+        /// Language label used to select the guest.
         pub language: _rt::String,
+        /// Original code or diagram text without block delimiters.
         pub source: _rt::String,
+        /// Requested output format when specified, such as `svg` or `png`.
         pub format: Option<_rt::String>,
     }
     impl ::core::fmt::Debug for CodeBlock {
@@ -8741,10 +9045,13 @@ pub mod diagram {
                 .finish()
         }
     }
+    /// Encoding of a rendered image.
     #[repr(u8)]
     #[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
     pub enum ImageFormat {
+        /// Scalable Vector Graphics with media type `image/svg+xml`.
         Svg,
+        /// Portable Network Graphics with media type `image/png`.
         Png,
     }
     impl ::core::fmt::Debug for ImageFormat {
@@ -8772,10 +9079,13 @@ pub mod diagram {
         }
     }
 
+    /// HTTP method proposed for host-side preparation.
     #[repr(u8)]
     #[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
     pub enum RequestMethod {
+        /// Encode the request in the URL and omit the body.
         Get,
+        /// Supply a body and the media type that describes it.
         Post,
     }
     impl ::core::fmt::Debug for RequestMethod {
@@ -8803,9 +9113,12 @@ pub mod diagram {
         }
     }
 
+    /// Image that a visitor's browser loads directly.
     #[derive(Clone)]
     pub struct RemoteImage {
+        /// The host checks the origin. Visitors can read source encoded in the URL.
         pub url: _rt::String,
+        /// Plain-text alternative for readers who cannot see the image.
         pub alt: _rt::String,
     }
     impl ::core::fmt::Debug for RemoteImage {
@@ -8816,13 +9129,20 @@ pub mod diagram {
                 .finish()
         }
     }
+    /// The host checks this proposed transfer and validates the response.
     #[derive(Clone)]
     pub struct ImageRequest {
+        /// Method used to send the request.
         pub method: RequestMethod,
+        /// Renderer endpoint subject to the host's allowed origins. Omit credentials.
         pub url: _rt::String,
+        /// Media type of the request body, absent for a bodyless request.
         pub content_type: Option<_rt::String>,
+        /// UTF-8 request content for POST. Omit for GET.
         pub body: Option<_rt::String>,
+        /// Expected image encoding. A mismatched response media type fails preparation.
         pub format: ImageFormat,
+        /// Plain-text alternative for the prepared image.
         pub alt: _rt::String,
     }
     impl ::core::fmt::Debug for ImageRequest {
@@ -8837,9 +9157,12 @@ pub mod diagram {
                 .finish()
         }
     }
+    /// Where the rendered diagram comes from.
     #[derive(Clone)]
     pub enum Delivery {
+        /// Reference an image served by the renderer at page view time.
         Remote(RemoteImage),
+        /// Ask the host to prepare a local image using this request.
         Requested(ImageRequest),
     }
     impl ::core::fmt::Debug for Delivery {
@@ -9283,7 +9606,10 @@ pub mod diagram {
             }
         }
     }
+    /// Implement this trait to export the `diagram` world.
     pub trait Guest {
+        /// Use the block and any granted settings to describe delivery. Return a problem for
+        /// unsupported input or invalid settings. The guest sends no request.
         #[allow(async_fn_in_trait)]
         fn describe_diagram(
             block: CodeBlock,

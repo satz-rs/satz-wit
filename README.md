@@ -53,9 +53,9 @@ The rendered page should say `DONE: write`.
 
 ## How the example works
 
-1. `example/build.rs` declares the `parse-document` operation and requests
-   settings and resources. In `example/src/lib.rs`, `embed_manifest!`
-   embeds the declaration in the Wasm module.
+1. `example/build.rs` declares `parse-document` and requests settings and
+   resources for that operation. In `example/src/lib.rs`, `embed_manifest!`
+   embeds the declaration. Satz passes the grants to the matching export.
 2. `Replace::execute` reads the settings, matches `Input::Transform` and
    returns an `Output::Document` with every match replaced.
 3. `satz_wit::exports!(Replace)` connects that handler to the named
@@ -69,6 +69,9 @@ For your own Rust plugin, follow `example/Cargo.toml`. Use the default
 The crate version in [Cargo.toml](Cargo.toml) and the WIT contract version
 in [plugin.wit](plugin.wit) evolve independently. Choose a contract version
 your host supports.
+
+Run `cargo doc --locked --no-deps --all-features --open` to browse the
+local API reference. Published versions have [API docs on docs.rs](https://docs.rs/satz-wit/).
 
 ## Community and license
 

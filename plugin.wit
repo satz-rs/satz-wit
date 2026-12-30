@@ -1,221 +1,691 @@
 package satz:plugin@0.3.0;
 
-/// One operation on an immutable build input. No imports or host services.
+/// One operation on immutable build input. The guest has no imports or host services.
 world plugin {
-    /// Only open-ended settings and metadata use this tree. Object keys and
-    /// array lengths precede their children in depth-first order.
+    /// One node in a depth-first encoding of an open-ended value.
     variant node {
-        null-value, boolean(bool), unsigned(u64), signed(s64), real(f64),
-        text(string), array(u32), object(list<string>),
+        /// An explicit null value, distinct from an absent grant.
+        null-value,
+        /// A logical true or false value.
+        boolean(bool),
+        /// A nonnegative integer in the unsigned 64-bit range.
+        unsigned(u64),
+        /// An integer in the signed 64-bit range.
+        signed(s64),
+        /// A finite double-precision number.
+        real(f64),
+        /// A string of Unicode text.
+        text(string),
+        /// Number of child values that follow, counting each nested value once.
+        array(u32),
+        /// Unique keys in the order of the child values that follow, one value per key.
+        object(list<string>),
     }
+
+    /// One value in preorder. Each container precedes its children. Empty objects use one
+    /// object node with no keys.
     type metadata = list<node>;
+
+    /// File contents and metadata. No filesystem access is needed.
     record file {
+        /// Path relative to the package or output root. Separate segments with `/`.
+        /// Absolute paths and `..` segments are invalid.
         path: string,
+        /// Media type of the bytes, such as `text/css`.
         media-type: string,
+        /// Lowercase hexadecimal SHA-256 digest of the exact bytes.
         digest: string,
+        /// Complete file contents, with no text or base64 conversion.
         bytes: list<u8>,
     }
+
+    /// A rendered page as seen by a checker or index provider.
     record page {
+        /// Opaque host identifier for this page. Preserve it in index results.
         page-id: string,
+        /// Public page URL supplied by the host.
         url: string,
+        /// Page title for display in results.
         title: string,
+        /// Rendered HTML, including the markup needed for inspection or extraction.
         html: string,
+        /// Lowercase hexadecimal SHA-256 digest of the UTF-8 HTML bytes.
         html-sha256: string,
     }
-    record page-identity { page-id: string, url: string, title: string, html-sha256: string }
+
+    /// Copy the page identity unchanged when reporting index coverage.
+    record page-identity {
+        /// Host identifier from the source page.
+        page-id: string,
+        /// Public URL of that page.
+        url: string,
+        /// Title from the same snapshot.
+        title: string,
+        /// SHA-256 digest supplied with the rendered HTML.
+        html-sha256: string
+    }
+
+    /// Complete client-side search output, including the browser code and its index.
     record index-bundle {
+        /// Nonblank provider identifier without NUL characters.
         provider: string,
+        /// Browser client identity as exactly 64 ASCII hexadecimal digits.
         client-identity: string,
+        /// Relative path of the client entry point among the returned files.
         bootstrap-path: string,
+        /// If present, list each input page identity exactly once, in any order.
         indexed-pages: option<list<page-identity>>,
+        /// Index data and client assets with distinct output paths.
         files: list<file>,
     }
-    record problem { code: string, message: string }
-    record document { path: string, text: string }
-    record code-block { language: string, source: string, format: option<string> }
-    record inspection { pages: list<page>, assets: list<file> }
-    record index-input { base-path: string, pages: list<page> }
-    record online { base-path: string, configuration: metadata }
-    record site { title: option<string>, language: option<string>, base-path: option<string>, details: metadata }
+
+    /// Failure of the operation. Return this when there is no usable result.
+    record problem {
+        /// Stable machine-readable category that callers can match across messages.
+        code: string,
+        /// Explain how to fix the failure without revealing private input.
+        message: string
+    }
+
+    /// Source text at one stage of the document pipeline.
+    record document {
+        /// Logical source path for identification and diagnostics.
+        path: string,
+        /// Text before parsing, including any earlier transformations.
+        text: string
+    }
+
+    /// A code block selected by a language claim.
+    record code-block {
+        /// Language label used to select the guest.
+        language: string,
+        /// Original code or diagram text without block delimiters.
+        source: string,
+        /// Requested output format when specified, such as `svg` or `png`.
+        format: option<string>
+    }
+
+    /// Rendered site snapshot supplied for a check.
+    record inspection {
+        /// Pages to inspect, including the search page when generated.
+        pages: list<page>,
+        /// Other site files available to the checker.
+        assets: list<file>
+    }
+
+    /// The articles for a complete local search index.
+    record index-input {
+        /// Site URL base path for constructing links to indexed content.
+        base-path: string,
+        /// Articles in URL order. The generated search page is excluded.
+        pages: list<page>
+    }
+
+    /// Site configuration for a search client backed by an external service.
+    record online {
+        /// Site URL base path for resolving client assets and results.
+        base-path: string,
+        /// Public search configuration. Never include secrets.
+        configuration: metadata
+    }
+
+    /// Site information supplied to a combined theme.
+    record site {
+        /// Configured title, if provided.
+        title: option<string>,
+        /// Site language when configured.
+        language: option<string>,
+        /// URL path under which the site is served, when specified.
+        base-path: option<string>,
+        /// Additional site metadata encoded as one tree.
+        details: metadata
+    }
+
+    /// Return the output case that corresponds to this input.
     variant input {
+        /// Rewrite document text in a source or parse hook.
         transform(document),
+        /// Transform the supplied asset bytes.
         asset(file),
+        /// Present one code block or decline it.
         compose(code-block),
+        /// Present a sequence of blocks, retaining input order.
         batch(list<code-block>),
+        /// Check the rendered site and report findings.
         inspect(inspection),
+        /// Build a browser search index from rendered articles.
         index(index-input),
+        /// Configure a search client for an external service.
         configure(online),
+        /// Supply a combined theme for this site.
         theme(site),
     }
+
+    /// One request with only the settings and resources granted to this route.
     record operation {
+        /// Opaque identity bound to the operation, input and visible grants. Echo it if
+        /// reporting input identity.
         request-id: string,
+        /// Granted settings tree. An absent grant differs from an empty object.
         settings: option<metadata>,
+        /// Granted package files. Absence means this route has no resource grant.
         resources: option<list<file>>,
+        /// Value to process, selected by the named export.
         input: input,
     }
 
-    record span { start: u32, end: u32, class: string }
-    enum image-format { svg, png }
-    record image { format: image-format, alt: string, bytes: list<u8> }
-    variant presentation { unhandled, styled-text(list<span>), rendered(image) }
-    record template { name: string, source: string }
+    /// Nonempty source range bounded by UTF-8 character boundaries.
+    record span {
+        /// Zero-based byte offset of the first included character.
+        start: u32,
+        /// Exclusive byte offset after the last included character.
+        end: u32,
+        /// One style class matching `[A-Za-z_][A-Za-z0-9_-]*`.
+        class: string
+    }
+
+    /// Encoding of a rendered image.
+    enum image-format {
+        /// Scalable Vector Graphics with media type `image/svg+xml`.
+        svg,
+        /// Portable Network Graphics with media type `image/png`.
+        png
+    }
+
+    /// A locally rendered image. The host chooses its output path.
+    record image {
+        /// Encoding that matches the supplied bytes.
+        format: image-format,
+        /// Plain-text alternative describing the image. The host handles escaping.
+        alt: string,
+        /// Complete encoded image, without a data URL prefix.
+        bytes: list<u8>
+    }
+
+    /// How the host should display a code block.
+    variant presentation {
+        /// Decline the block and let the host display escaped source.
+        unhandled,
+        /// Ordered, disjoint spans over the original text. Gaps retain plain text and
+        /// adjacent spans are allowed.
+        styled-text(list<span>),
+        /// Display the supplied image with its text alternative.
+        rendered(image)
+    }
+
+    /// Named template that the host evaluates at render time.
+    record template {
+        /// Unique name used for entry selection and template references.
+        name: string,
+        /// Template source text, with placeholders for data supplied by the host.
+        source: string
+    }
+
+    /// Templates and assets supplied together by a combined theme.
     record theme-bundle {
+        /// Named templates available to the renderer.
         templates: list<template>,
+        /// Static files used by the theme.
         assets: list<file>,
+        /// Name of the returned template used for ordinary pages.
         page-template: string,
+        /// Optional name of the returned template used for a search page.
         search-template: option<string>,
     }
-    record configured { public-configuration: metadata, files: list<file> }
-    record diagnostic {
-        code: string, severity: string, message: string, hint: option<string>, phase: option<string>,
+
+    /// Browser-facing configuration and files for an external search service.
+    record configured {
+        /// Echo `online.configuration` exactly. The host rejects a different value.
+        public-configuration: metadata,
+        /// Client assets to publish with the site.
+        files: list<file>
     }
+
+    /// A finding returned alongside a usable result.
+    record diagnostic {
+        /// Stable identifier for the rule or condition.
+        code: string,
+        /// One of `error`, `warning` or `information`.
+        severity: string,
+        /// Human-readable description of the finding.
+        message: string,
+        /// Optional guidance for resolving it.
+        hint: option<string>,
+        /// Optional phase label. The host attributes the diagnostic to the active phase.
+        phase: option<string>,
+    }
+
+    /// Results of inspecting a rendered site. A completed check can report errors.
     record report {
+        /// Optional copy of the operation's opaque request ID for correlating results.
         input-identity: option<string>,
+        /// Findings from the check, empty when there are none.
         diagnostics: list<diagnostic>,
+        /// Provider-specific structured details encoded as one metadata value.
         details: metadata,
     }
-    record transformed { text: string, diagnostics: list<diagnostic> }
-    record transformed-asset { media-type: string, bytes: list<u8>, diagnostics: list<diagnostic> }
+
+    /// Document replacement returned to the next processing stage.
+    record transformed {
+        /// Full replacement text, including any portions left unchanged.
+        text: string,
+        /// Findings associated with the transformation.
+        diagnostics: list<diagnostic>
+    }
+
+    /// Replacement content for the requested asset.
+    record transformed-asset {
+        /// Media type of the replacement bytes.
+        media-type: string,
+        /// Complete replacement file contents.
+        bytes: list<u8>,
+        /// Findings associated with this asset.
+        diagnostics: list<diagnostic>
+    }
+
+    /// Successful operation result. Its case must match the request payload.
     variant output {
+        /// Replacement document for `transform`.
         document(transformed),
+        /// Replacement file contents for `asset`.
         asset(transformed-asset),
+        /// Presentation for a single `compose` request.
         code-block(presentation),
+        /// One presentation per input block, in the same order.
         batch(list<presentation>),
+        /// Findings and details for `inspect`.
         checked(report),
+        /// Search index and browser client for `index`.
         indexed(index-bundle),
+        /// Public client configuration and files for `configure`.
         configured(configured),
+        /// Templates and assets for `theme`.
         theme(theme-bundle),
     }
-    record reply { output: output, used-resources: list<string> }
+
+    /// A completed request and the resource dependencies it used.
+    record reply {
+        /// Result matching this operation's input case.
+        output: output,
+        /// List only granted resource paths read by this call, or none if unused.
+        used-resources: list<string>
+    }
+
+    /// Return the matching output and resource paths, or a problem on failure.
     export run: func(call: operation) -> result<reply, problem>;
 }
 
-// Each capability uses the same canonical lifting and lowering code. A
-// package links only the worlds it implements. No operation name crosses
-// the call boundary.
+/// Rewrite source text before the parse hook or report a problem.
 world source-document { include plugin with { run as source-document } }
+
+/// Transform document text before parsing. The host still runs the parser.
 world parse-document { include plugin with { run as parse-document } }
+
+/// Replace one asset's bytes and media type while the host manages its output path.
 world transform-asset { include plugin with { run as transform-asset } }
+
+/// Present matching code blocks as styled source or images, or decline individual blocks.
 world compose-code-block { include plugin with { run as compose-code-block } }
+
+/// Supply a combined theme with entry templates and static assets.
 world supply-theme { include plugin with { run as supply-theme } }
+
+/// Build a complete search bundle from the rendered articles in one call.
 world index-pages { include plugin with { run as index-pages } }
+
+/// Supply public client configuration and assets for an external search service.
 world index-site { include plugin with { run as index-site } }
+
+/// Return findings from the rendered site, including any errors.
 world check-site { include plugin with { run as check-site } }
 
-/// Optional pair on an index-pages provider. Each article is independent.
-/// Only the provider interprets its private contribution bytes.
+/// An `index-pages` provider may export both functions together.
+/// Each call uses a fresh guest instance.
 world incremental-index {
-    /// Only open-ended settings and metadata use this tree. Object keys and
-    /// array lengths precede their children in depth-first order.
+    /// One node in a depth-first encoding of an open-ended value.
     variant node {
-        null-value, boolean(bool), unsigned(u64), signed(s64), real(f64),
-        text(string), array(u32), object(list<string>),
+        /// An explicit null value, distinct from an absent grant.
+        null-value,
+        /// A logical true or false value.
+        boolean(bool),
+        /// A nonnegative integer in the unsigned 64-bit range.
+        unsigned(u64),
+        /// An integer in the signed 64-bit range.
+        signed(s64),
+        /// A finite double-precision number.
+        real(f64),
+        /// A string of Unicode text.
+        text(string),
+        /// Number of child values that follow, counting each nested value once.
+        array(u32),
+        /// Unique keys in the order of the child values that follow, one value per key.
+        object(list<string>),
     }
+
+    /// One value in preorder. Each container precedes its children. Empty objects use one
+    /// object node with no keys.
     type metadata = list<node>;
+
+    /// File contents and metadata. No filesystem access is needed.
     record file {
+        /// Path relative to the package or output root. Separate segments with `/`.
+        /// Absolute paths and `..` segments are invalid.
         path: string,
+        /// Media type of the bytes, such as `text/css`.
         media-type: string,
+        /// Lowercase hexadecimal SHA-256 digest of the exact bytes.
         digest: string,
+        /// Complete file contents, with no text or base64 conversion.
         bytes: list<u8>,
     }
+
+    /// A rendered page as seen by a checker or index provider.
     record page {
+        /// Opaque host identifier for this page. Preserve it in index results.
         page-id: string,
+        /// Public page URL supplied by the host.
         url: string,
+        /// Page title for display in results.
         title: string,
+        /// Rendered HTML, including the markup needed for inspection or extraction.
         html: string,
+        /// Lowercase hexadecimal SHA-256 digest of the UTF-8 HTML bytes.
         html-sha256: string,
     }
-    record page-identity { page-id: string, url: string, title: string, html-sha256: string }
+
+    /// Copy the page identity unchanged when reporting index coverage.
+    record page-identity {
+        /// Host identifier from the source page.
+        page-id: string,
+        /// Public URL of that page.
+        url: string,
+        /// Title from the same snapshot.
+        title: string,
+        /// SHA-256 digest supplied with the rendered HTML.
+        html-sha256: string
+    }
+
+    /// Complete client-side search output, including the browser code and its index.
     record index-bundle {
+        /// Nonblank provider identifier without NUL characters.
         provider: string,
+        /// Browser client identity as exactly 64 ASCII hexadecimal digits.
         client-identity: string,
+        /// Relative path of the client entry point among the returned files.
         bootstrap-path: string,
+        /// If present, list each input page identity exactly once, in any order.
         indexed-pages: option<list<page-identity>>,
+        /// Index data and client assets with distinct output paths.
         files: list<file>,
     }
-    record problem { code: string, message: string }
-    record index-context {
-        base-path: string, settings: option<metadata>, resources: option<list<file>>,
+
+    /// Failure of the operation. Return this when there is no usable result.
+    record problem {
+        /// Stable machine-readable category that callers can match across messages.
+        code: string,
+        /// Explain how to fix the failure without revealing private input.
+        message: string
     }
-    record contribution { owner: page-identity, data: list<u8> }
-    record extraction { items: list<contribution>, used-resources: list<string> }
-    record built-index { bundle: index-bundle, used-resources: list<string> }
+
+    /// Extraction and assembly share the same `index-pages` grants.
+    record index-context {
+        /// Site URL base path used for this index.
+        base-path: string,
+        /// Settings visible to the index provider, absent without a grant.
+        settings: option<metadata>,
+        /// Package files visible to the index provider, absent without a grant.
+        resources: option<list<file>>,
+    }
+
+    /// Private cache entry for one article. Ignore other pages when computing its bytes.
+    record contribution {
+        /// Exact identity of the page that produced these bytes.
+        owner: page-identity,
+        /// Provider-defined bytes that a fresh guest instance can decode during assembly.
+        data: list<u8>
+    }
+
+    /// The cache entries produced by one batch.
+    record extraction {
+        /// One contribution per input page in the same order.
+        items: list<contribution>,
+        /// Paths of granted files read while processing this batch.
+        used-resources: list<string>
+    }
+
+    /// The complete output assembled from current and cached contributions.
+    record built-index {
+        /// Publishable search files and the identities of the articles they cover.
+        bundle: index-bundle,
+        /// Paths of granted files read during assembly.
+        used-resources: list<string>
+    }
+
+    /// Extract each article independently in input order. Return a problem if any page
+    /// fails. Batch boundaries must not affect the bytes.
     export extract-pages: func(config: index-context, pages: list<page>) -> result<extraction, problem>;
+
+    /// Build the entire index from contributions in URL order, including an empty list
+    /// for an empty site. Return a problem if the entries cannot be assembled.
     export assemble-index: func(config: index-context, items: list<contribution>) -> result<built-index, problem>;
 }
 
-/// Appearance operations are independent of page content. The host resolves
-/// site data at render time. A package can export one or more appearance operations.
+/// Shared appearance types. The host resolves page data when rendering templates.
 interface appearance {
-    /// Only open-ended settings and metadata use this tree. Object keys and
-    /// array lengths precede their children in depth-first order.
+    /// One node in a depth-first encoding of an open-ended value.
     variant node {
-        null-value, boolean(bool), unsigned(u64), signed(s64), real(f64),
-        text(string), array(u32), object(list<string>),
+        /// An explicit null value, distinct from an absent grant.
+        null-value,
+        /// A logical true or false value.
+        boolean(bool),
+        /// A nonnegative integer in the unsigned 64-bit range.
+        unsigned(u64),
+        /// An integer in the signed 64-bit range.
+        signed(s64),
+        /// A finite double-precision number.
+        real(f64),
+        /// A string of Unicode text.
+        text(string),
+        /// Number of child values that follow, counting each nested value once.
+        array(u32),
+        /// Unique keys in the order of the child values that follow, one value per key.
+        object(list<string>),
     }
+
+    /// One value in preorder. Each container precedes its children. Empty objects use one
+    /// object node with no keys.
     type metadata = list<node>;
+
+    /// File contents and metadata. No filesystem access is needed.
     record file {
+        /// Path relative to the package or output root. Separate segments with `/`.
+        /// Absolute paths and `..` segments are invalid.
         path: string,
+        /// Media type of the bytes, such as `text/css`.
         media-type: string,
+        /// Lowercase hexadecimal SHA-256 digest of the exact bytes.
         digest: string,
+        /// Complete file contents, with no text or base64 conversion.
         bytes: list<u8>,
     }
-    record problem { code: string, message: string }
+
+    /// Failure of the operation. Return this when there is no usable result.
+    record problem {
+        /// Stable machine-readable category that callers can match across messages.
+        code: string,
+        /// Explain how to fix the failure without revealing private input.
+        message: string
+    }
+
+    /// Grants for one appearance export. Page content stays with the renderer.
     record context {
+        /// Granted settings can be empty. Absence means no settings grant.
         settings: option<metadata>,
+        /// Package files available to this export, absent without a resource grant.
         resources: option<list<file>>,
     }
 }
 
+/// Supply the page structure independently of the visual styles.
 world layout {
     use appearance.{context, file, problem};
-    record template { name: string, source: string }
+
+    /// Named template that the host evaluates at render time.
+    record template {
+        /// Unique name used for entry selection and template references.
+        name: string,
+        /// Template source text, with placeholders for data supplied by the host.
+        source: string
+    }
+
+    /// Structural templates and files for the host renderer.
     record layout-bundle {
+        /// Templates with distinct names that the host can resolve.
         templates: list<template>,
+        /// Name of a returned template for ordinary pages.
         page-template: string,
+        /// Optional template name for the search page.
         search-template: option<string>,
+        /// Structural assets with distinct output paths.
         assets: list<file>,
     }
+
+    /// Return the templates and entry names or report a layout problem.
     export supply-layout: func(grant: context) -> result<layout-bundle, problem>;
 }
 
+/// Supply reusable template fragments and their assets.
 world components {
     use appearance.{context, file, problem};
-    record template { name: string, source: string }
+
+    /// Named template that the host evaluates at render time.
+    record template {
+        /// Unique name used for entry selection and template references.
+        name: string,
+        /// Template source text, with placeholders for data supplied by the host.
+        source: string
+    }
+
+    /// Reusable fragments that a layout can include by name.
     record component-bundle {
+        /// At least one named template. Names must end in `.html` and cannot start with `@`.
         templates: list<template>,
+        /// Ordered assets. Use `text/javascript` for `.js` and `.mjs` files.
         assets: list<file>,
     }
+
+    /// Return named components and their files or report a problem.
     export supply-components: func(grant: context) -> result<component-bundle, problem>;
 }
 
+/// Supply visual assets for use with a separate layout.
 world styles {
     use appearance.{context, file, problem};
-    record visual-bundle { assets: list<file> }
+
+    /// Visual assets that can be paired with a layout.
+    record visual-bundle {
+        /// CSS, WOFF2, TTF, PNG, JPEG or WebP with matching extensions and media types. Font
+        /// licenses may use `text/plain` at `fonts/*.txt`.
+        assets: list<file>
+    }
+
+    /// Return the visual files for these grants or report a style problem.
     export supply-styles: func(grant: context) -> result<visual-bundle, problem>;
 }
 
-/// Describe an image without granting the guest any network or file access.
-/// This separate world keeps the existing presentation variant byte-compatible.
+/// Describe diagram delivery without giving the guest network or file access.
 world diagram {
+    /// One node in a depth-first encoding of an open-ended value.
     variant node {
-        null-value, boolean(bool), unsigned(u64), signed(s64), real(f64),
-        text(string), array(u32), object(list<string>),
+        /// An explicit null value, distinct from an absent grant.
+        null-value,
+        /// A logical true or false value.
+        boolean(bool),
+        /// A nonnegative integer in the unsigned 64-bit range.
+        unsigned(u64),
+        /// An integer in the signed 64-bit range.
+        signed(s64),
+        /// A finite double-precision number.
+        real(f64),
+        /// A string of Unicode text.
+        text(string),
+        /// Number of child values that follow, counting each nested value once.
+        array(u32),
+        /// Unique keys in the order of the child values that follow, one value per key.
+        object(list<string>),
     }
+
+    /// One value in preorder. Each container precedes its children. Empty objects use one
+    /// object node with no keys.
     type metadata = list<node>;
-    record problem { code: string, message: string }
-    record code-block { language: string, source: string, format: option<string> }
-    enum image-format { svg, png }
-    enum request-method { get, post }
-    record remote-image { url: string, alt: string }
-    record image-request {
-        method: request-method,
+
+    /// Failure of the operation. Return this when there is no usable result.
+    record problem {
+        /// Stable machine-readable category that callers can match across messages.
+        code: string,
+        /// Explain how to fix the failure without revealing private input.
+        message: string
+    }
+
+    /// A code block selected by a language claim.
+    record code-block {
+        /// Language label used to select the guest.
+        language: string,
+        /// Original code or diagram text without block delimiters.
+        source: string,
+        /// Requested output format when specified, such as `svg` or `png`.
+        format: option<string>
+    }
+
+    /// Encoding of a rendered image.
+    enum image-format {
+        /// Scalable Vector Graphics with media type `image/svg+xml`.
+        svg,
+        /// Portable Network Graphics with media type `image/png`.
+        png
+    }
+
+    /// HTTP method proposed for host-side preparation.
+    enum request-method {
+        /// Encode the request in the URL and omit the body.
+        get,
+        /// Supply a body and the media type that describes it.
+        post
+    }
+
+    /// Image that a visitor's browser loads directly.
+    record remote-image {
+        /// The host checks the origin. Visitors can read source encoded in the URL.
         url: string,
+        /// Plain-text alternative for readers who cannot see the image.
+        alt: string
+    }
+
+    /// The host checks this proposed transfer and validates the response.
+    record image-request {
+        /// Method used to send the request.
+        method: request-method,
+        /// Renderer endpoint subject to the host's allowed origins. Omit credentials.
+        url: string,
+        /// Media type of the request body, absent for a bodyless request.
         content-type: option<string>,
+        /// UTF-8 request content for POST. Omit for GET.
         body: option<string>,
+        /// Expected image encoding. A mismatched response media type fails preparation.
         format: image-format,
+        /// Plain-text alternative for the prepared image.
         alt: string,
     }
-    variant delivery { remote(remote-image), requested(image-request) }
+
+    /// Where the rendered diagram comes from.
+    variant delivery {
+        /// Reference an image served by the renderer at page view time.
+        remote(remote-image),
+        /// Ask the host to prepare a local image using this request.
+        requested(image-request)
+    }
+
+    /// Use the block and any granted settings to describe delivery. Return a problem for
+    /// unsupported input or invalid settings. The guest sends no request.
     export describe-diagram: func(block: code-block, settings: option<metadata>) -> result<delivery, problem>;
 }
