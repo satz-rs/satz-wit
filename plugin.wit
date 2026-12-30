@@ -1,0 +1,221 @@
+package satz:plugin@0.3.0;
+
+/// One operation on an immutable build input. No imports or host services.
+world plugin {
+    /// Only open-ended settings and metadata use this tree. Object keys and
+    /// array lengths precede their children in depth-first order.
+    variant node {
+        null-value, boolean(bool), unsigned(u64), signed(s64), real(f64),
+        text(string), array(u32), object(list<string>),
+    }
+    type metadata = list<node>;
+    record file {
+        path: string,
+        media-type: string,
+        digest: string,
+        bytes: list<u8>,
+    }
+    record page {
+        page-id: string,
+        url: string,
+        title: string,
+        html: string,
+        html-sha256: string,
+    }
+    record page-identity { page-id: string, url: string, title: string, html-sha256: string }
+    record index-bundle {
+        provider: string,
+        client-identity: string,
+        bootstrap-path: string,
+        indexed-pages: option<list<page-identity>>,
+        files: list<file>,
+    }
+    record problem { code: string, message: string }
+    record document { path: string, text: string }
+    record code-block { language: string, source: string, format: option<string> }
+    record inspection { pages: list<page>, assets: list<file> }
+    record index-input { base-path: string, pages: list<page> }
+    record online { base-path: string, configuration: metadata }
+    record site { title: option<string>, language: option<string>, base-path: option<string>, details: metadata }
+    variant input {
+        transform(document),
+        asset(file),
+        compose(code-block),
+        batch(list<code-block>),
+        inspect(inspection),
+        index(index-input),
+        configure(online),
+        theme(site),
+    }
+    record operation {
+        request-id: string,
+        settings: option<metadata>,
+        resources: option<list<file>>,
+        input: input,
+    }
+
+    record span { start: u32, end: u32, class: string }
+    enum image-format { svg, png }
+    record image { format: image-format, alt: string, bytes: list<u8> }
+    variant presentation { unhandled, styled-text(list<span>), rendered(image) }
+    record template { name: string, source: string }
+    record theme-bundle {
+        templates: list<template>,
+        assets: list<file>,
+        page-template: string,
+        search-template: option<string>,
+    }
+    record configured { public-configuration: metadata, files: list<file> }
+    record diagnostic {
+        code: string, severity: string, message: string, hint: option<string>, phase: option<string>,
+    }
+    record report {
+        input-identity: option<string>,
+        diagnostics: list<diagnostic>,
+        details: metadata,
+    }
+    record transformed { text: string, diagnostics: list<diagnostic> }
+    record transformed-asset { media-type: string, bytes: list<u8>, diagnostics: list<diagnostic> }
+    variant output {
+        document(transformed),
+        asset(transformed-asset),
+        code-block(presentation),
+        batch(list<presentation>),
+        checked(report),
+        indexed(index-bundle),
+        configured(configured),
+        theme(theme-bundle),
+    }
+    record reply { output: output, used-resources: list<string> }
+    export run: func(call: operation) -> result<reply, problem>;
+}
+
+// Each capability uses the same canonical lifting and lowering code. A
+// package links only the worlds it implements. No operation name crosses
+// the call boundary.
+world source-document { include plugin with { run as source-document } }
+world parse-document { include plugin with { run as parse-document } }
+world transform-asset { include plugin with { run as transform-asset } }
+world compose-code-block { include plugin with { run as compose-code-block } }
+world supply-theme { include plugin with { run as supply-theme } }
+world index-pages { include plugin with { run as index-pages } }
+world index-site { include plugin with { run as index-site } }
+world check-site { include plugin with { run as check-site } }
+
+/// Optional pair on an index-pages provider. Each article is independent.
+/// Only the provider interprets its private contribution bytes.
+world incremental-index {
+    /// Only open-ended settings and metadata use this tree. Object keys and
+    /// array lengths precede their children in depth-first order.
+    variant node {
+        null-value, boolean(bool), unsigned(u64), signed(s64), real(f64),
+        text(string), array(u32), object(list<string>),
+    }
+    type metadata = list<node>;
+    record file {
+        path: string,
+        media-type: string,
+        digest: string,
+        bytes: list<u8>,
+    }
+    record page {
+        page-id: string,
+        url: string,
+        title: string,
+        html: string,
+        html-sha256: string,
+    }
+    record page-identity { page-id: string, url: string, title: string, html-sha256: string }
+    record index-bundle {
+        provider: string,
+        client-identity: string,
+        bootstrap-path: string,
+        indexed-pages: option<list<page-identity>>,
+        files: list<file>,
+    }
+    record problem { code: string, message: string }
+    record index-context {
+        base-path: string, settings: option<metadata>, resources: option<list<file>>,
+    }
+    record contribution { owner: page-identity, data: list<u8> }
+    record extraction { items: list<contribution>, used-resources: list<string> }
+    record built-index { bundle: index-bundle, used-resources: list<string> }
+    export extract-pages: func(config: index-context, pages: list<page>) -> result<extraction, problem>;
+    export assemble-index: func(config: index-context, items: list<contribution>) -> result<built-index, problem>;
+}
+
+/// Appearance operations are independent of page content. The host resolves
+/// site data at render time. A package can export one or more appearance operations.
+interface appearance {
+    /// Only open-ended settings and metadata use this tree. Object keys and
+    /// array lengths precede their children in depth-first order.
+    variant node {
+        null-value, boolean(bool), unsigned(u64), signed(s64), real(f64),
+        text(string), array(u32), object(list<string>),
+    }
+    type metadata = list<node>;
+    record file {
+        path: string,
+        media-type: string,
+        digest: string,
+        bytes: list<u8>,
+    }
+    record problem { code: string, message: string }
+    record context {
+        settings: option<metadata>,
+        resources: option<list<file>>,
+    }
+}
+
+world layout {
+    use appearance.{context, file, problem};
+    record template { name: string, source: string }
+    record layout-bundle {
+        templates: list<template>,
+        page-template: string,
+        search-template: option<string>,
+        assets: list<file>,
+    }
+    export supply-layout: func(grant: context) -> result<layout-bundle, problem>;
+}
+
+world components {
+    use appearance.{context, file, problem};
+    record template { name: string, source: string }
+    record component-bundle {
+        templates: list<template>,
+        assets: list<file>,
+    }
+    export supply-components: func(grant: context) -> result<component-bundle, problem>;
+}
+
+world styles {
+    use appearance.{context, file, problem};
+    record visual-bundle { assets: list<file> }
+    export supply-styles: func(grant: context) -> result<visual-bundle, problem>;
+}
+
+/// Describe an image without granting the guest any network or file access.
+/// This separate world keeps the existing presentation variant byte-compatible.
+world diagram {
+    variant node {
+        null-value, boolean(bool), unsigned(u64), signed(s64), real(f64),
+        text(string), array(u32), object(list<string>),
+    }
+    type metadata = list<node>;
+    record problem { code: string, message: string }
+    record code-block { language: string, source: string, format: option<string> }
+    enum image-format { svg, png }
+    enum request-method { get, post }
+    record remote-image { url: string, alt: string }
+    record image-request {
+        method: request-method,
+        url: string,
+        content-type: option<string>,
+        body: option<string>,
+        format: image-format,
+        alt: string,
+    }
+    variant delivery { remote(remote-image), requested(image-request) }
+    export describe-diagram: func(block: code-block, settings: option<metadata>) -> result<delivery, problem>;
+}

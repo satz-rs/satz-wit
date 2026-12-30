@@ -1,0 +1,6 @@
+name = satz-wit
+source_revision = 44e8b4545186d0896b9bf45f0af08d872d78a53b
+credits = Nelson Silva, Satz contributors
+
+Extracted from Satz (wit). The original Apache License 2.0 terms
+are in LICENSE-APACHE. The Rust package retains its original MIT OR Apache-2.0 declaration.

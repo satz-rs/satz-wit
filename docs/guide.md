@@ -1,0 +1,66 @@
+# Using satz-wit
+
+Rust bindings and build helpers for the language-neutral Satz plugin interface.
+
+The crate version starts at 0.1.0. Other languages can generate bindings directly from the [WIT file](../plugin.wit) for `satz:plugin@0.3.0`. Use a Rust toolchain supporting edition 2024.
+
+Run `python3 -B tests/release_test.py` from the repository root with Git and Python 3.11 or newer.
+Before publication confirm the destination, owners and release rights, including the original MIT notice missing from the source checkout. No release is uploaded automatically.
+
+## Build a document plugin
+
+Install the `wasm32-unknown-unknown` target and rustfmt. Prepare dependencies
+with `cargo fetch --locked` in the root, `generate` and `example`. From the
+root run the example in `example/src/lib.rs` and build its Wasm module.
+
+```sh
+cargo test --locked --manifest-path example/Cargo.toml
+cargo build --release --locked --target wasm32-unknown-unknown --manifest-path example/Cargo.toml
+cargo run --locked --manifest-path generate/Cargo.toml -- --check
+cargo publish --dry-run --locked
+```
+
+Copy `example/target/wasm32-unknown-unknown/release/satz_hook_example.wasm`
+to a new regular file, then use `satz plugins install --local FILE` in a project. Select
+`satz-hook-example` at 0.1.0 and set its `find` and `replace` strings.
+Its `parse-document` export transforms each matching document before parsing.
+Use `cargo run --locked --manifest-path generate/Cargo.toml` after intentional
+interface changes. Review generated differences before committing. A Rust fix
+alone leaves the interface version unchanged.
+
+For installation without a registry, unpack the verified crate and copy the
+example directory beside its src directory. The relative dependency resolves
+to the unpacked crate. The release includes the crate and an identical
+standalone plugin.wit file. Verify their bytes with `cmp`.
+
+## Prepare a local release
+
+Work in a clean checkout with full Git history. Use Conventional Commits and
+commit the matching manifest and lock versions before packaging. The first
+release is v0.1.0. Since the last reachable release tag, a fix increments
+patch, a feature (`feat`) minor, and `!` or a `BREAKING CHANGE:` footer
+major. Apply only the largest increase. Documentation alone creates no
+release. Check the preview and create files in a new ignored directory.
+
+```sh
+python3 -B release.py
+python3 -B release.py --out target/delivery
+```
+
+Record the preview JSON independently for review. It names the intended tag,
+source commit, release notes, artifact paths and SHA-256 digests. Check the
+files with `sha256sum` before using them. A candidate still requires host
+compatibility checks before adoption. To update or roll back, reselect the
+exact reviewed version, commit and digests, test on today's host in a fresh
+project and replace the old selection as a single reviewed revision. Never
+move an existing tag. These commands create no tags or remote releases.
+
+## Verification boundaries
+
+The publication dry run reads the registry index and aborts before upload.
+Library coverage reports both the full tree and handwritten sources. The
+80% line threshold applies to handwritten code. The only excluded file in
+that second report is generated `src/bindings.rs`, whose Wasm ABI glue is
+checked by regeneration and building the example against the packaged crate.
+Require the host to execute the guest and verify the transformed document
+and bad settings diagnostics before adopting any new release.

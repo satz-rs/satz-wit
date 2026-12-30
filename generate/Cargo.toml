@@ -1,0 +1,20 @@
+[package]
+name = "satz-wit-gen"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[workspace]
+
+[dependencies]
+wit-component = { version = "=0.247.0", default-features = false }
+wit-bindgen-rust = { version = "=0.57.1", default-features = false }
+wit-bindgen-core = "=0.57.1"
+
+[profile.dev]
+debug = 0
+incremental = false
+
+[lints.clippy]
+unwrap_used = "deny"
