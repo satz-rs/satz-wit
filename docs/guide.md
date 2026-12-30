@@ -47,7 +47,7 @@ python3 -B release.py
 python3 -B release.py --out target/delivery
 ```
 
-Record the preview JSON independently for review. It names the intended tag,
+Record `target/delivery/release.json` independently for review. It names the intended tag,
 source commit, release notes, artifact paths and SHA-256 digests. Check the
 files with `sha256sum` before using them. A candidate still requires host
 compatibility checks before adoption. To update or roll back, reselect the
@@ -64,3 +64,23 @@ that second report is generated `src/bindings.rs`, whose Wasm ABI glue is
 checked by regeneration and building the example against the packaged crate.
 Require the host to execute the guest and verify the transformed document
 and bad settings diagnostics before adopting any new release.
+
+## Distribution
+
+The intended public channel is GitHub Releases with keyless Cosign signatures.
+These local previews are unsigned. The SHA-256 inventory only checks integrity
+when compared with independently reviewed expectations. Confirm the repository,
+release owners and signing identity before enabling hosted releases.
+
+A crates.io publication is optional. To use a reviewed Git revision now, set
+`ORIGIN` to the trusted Git URL (or a local `file://` URL) and `COMMIT` to the
+full approved commit ID. From the Rust guest directory run
+
+```sh
+cargo add satz-wit --git "$ORIGIN" --rev "$COMMIT"
+cargo add satz-wit --build --git "$ORIGIN" --rev "$COMMIT" --no-default-features --features build
+```
+
+The second command is for guests that embed declarations from a build script.
+Commit the guest's Cargo.lock and run `cargo fetch --locked` before using
+`cargo build --locked --offline --target wasm32-unknown-unknown`.
