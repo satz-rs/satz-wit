@@ -72,18 +72,21 @@ branch rule for the default branch and require pull requests and the
 bypasses. Keep the final commit subject conventional when merging.
 
 Pin actions to full commits. Review changes to permissions, dependencies,
-hooks and [CODEOWNERS](.github/CODEOWNERS). Protect release tags and grant
-the release GitHub App write access to contents and pull requests. Configure
-`APP_ID` and `APP_PRIVATE_KEY` as Actions secrets. Protect the `crates-io`
-environment and store a scoped `CARGO_REGISTRY_TOKEN` there.
+hooks and [CODEOWNERS](.github/CODEOWNERS). Protect release tags.
+Before the first push to the default branch, grant the release GitHub App
+write access to contents and pull requests. Configure `APP_ID` and
+`APP_PRIVATE_KEY` as Actions secrets.
 
 ## Releases
 
-Confirm the repository, signing identity and publishing rights before
-setting `RELEASES_ENABLED` to `true`. On default branch pushes, release-plz
-opens or updates a release pull request. Review its version and changelog.
+On default branch pushes, release-plz opens or updates a release pull
+request. Review its version and changelog.
 Keep the generated branch and `chore(release): vX.Y.Z` title. Run
 `cargo publish --locked --dry-run` to check packaging without uploading.
+
+Before merging the release pull request, confirm the repository, signing
+identity and publishing rights. Protect the `crates-io` environment and
+store a scoped `CARGO_REGISTRY_TOKEN` there.
 
 Merging creates a tag and draft GitHub Release. Actions signs the assets
 and verifies the downloads and build provenance before publication.
