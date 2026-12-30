@@ -1,5 +1,6 @@
 [workspace]
-git_only = true
+# Keep examples in the Cargo workspace without giving them a release.
+release = false
 publish = false
 release_always = false
 features_always_increment_minor = true
@@ -7,6 +8,11 @@ release_commits = '^(feat|fix)(\([^)]+\))?!?: |^[a-z]+(\([^)]+\))?!: |BREAKING[ 
 git_tag_name = "v{{ version }}"
 git_release_draft = true
 pr_name = "chore(release): v{{ version }}"
+
+[[package]]
+name = "satz-wit"
+release = true
+git_only = true
 
 [changelog]
 protect_breaking_commits = true
