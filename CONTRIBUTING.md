@@ -55,6 +55,10 @@ Allowed types are `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`,
 lowercase letters, digits and hyphens. If a custom hook exists, preserve it and
 call `.githooks/commit-msg "$1"` from the existing commit message hook.
 
+The local hook checks the first line offline. On GitHub, Semantic Pull
+Request checks the title, including edits. Cocogitto checks the commit
+history on pull requests and branch pushes.
+
 Describe the effect for plugin authors, link the issue and list checks run or
 skipped. Flag breaking changes with `!` or a `BREAKING CHANGE:` footer.
 Explain how existing guests can migrate.
