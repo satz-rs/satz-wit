@@ -46,10 +46,11 @@ For an intentional interface change, edit `plugin.wit` and regenerate
 bindings with `cargo run --locked --manifest-path generate/Cargo.toml`.
 Review the diff, rerun the tests and explain any guest migration.
 The [Lint workflow](.github/workflows/lint.yml) also runs actionlint.
-The [Test workflow](.github/workflows/test.yml) checks publication with
-a dry run, reports full library coverage and requires at least 80% line
+The [Test workflow](.github/workflows/test.yml) runs the full suite and a
+publication dry run on pull requests. Pull requests and pushes to `master`
+both run the library tests under coverage and require at least 80% line
 coverage on handwritten library code. On `master` and pull requests from
-this repository, it uploads the report to
+this repository, the workflow uploads the report to
 [Codecov](https://app.codecov.io/gh/satz-rs/satz-wit) using the
 `CODECOV_TOKEN` repository secret. The report excludes generated
 `src/bindings.rs`. Fork and Dependabot pull requests still run the

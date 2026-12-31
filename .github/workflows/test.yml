@@ -1,9 +1,8 @@
 name: Test
 on:
   push:
-    branches: ['**']
+    branches: [master]
   pull_request:
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,8 +22,11 @@ jobs:
       - uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd
         with:
           tool: just,cargo-llvm-cov
-      - run: just test
-      - run: cargo publish --locked --package satz-wit --registry crates-io --dry-run
+      - name: Run the test suite and check packaging
+        if: github.event_name == 'pull_request'
+        run: |
+          just test
+          cargo publish --locked --package satz-wit --registry crates-io --dry-run
       - run: cargo llvm-cov --locked --all-features --lib
       - run: cargo llvm-cov report --ignore-filename-regex "$COVERAGE_EXCLUDE" --fail-under-lines 80
       - run: cargo llvm-cov report --ignore-filename-regex "$COVERAGE_EXCLUDE" --lcov --output-path lcov.info
