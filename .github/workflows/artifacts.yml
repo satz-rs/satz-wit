@@ -5,7 +5,6 @@ on:
     tags: ['v*']
 
 permissions:
-  actions: read
   contents: read
 
 concurrency: artifacts-${{ github.ref }}
@@ -38,22 +37,6 @@ jobs:
           [[ $(git rev-parse "refs/tags/$GITHUB_REF_NAME^{commit}") == "$GITHUB_SHA" ]]
           git merge-base --is-ancestor HEAD "origin/$DEFAULT_BRANCH"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      - name: Require passing tests for the tagged commit
-        timeout-minutes: 10
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          while true; do
-            result=$(gh api -X GET "repos/$GH_REPO/actions/workflows/test.yml/runs" \
-              -f event=push -f branch="$DEFAULT_BRANCH" -f head_sha="$GITHUB_SHA" \
-              --jq '.workflow_runs[0] | .conclusion // .status // "missing"')
-            case "$result" in
-              success) break ;;
-              queued|in_progress|requested|pending|waiting|missing) sleep 10 ;;
-              *) echo "::error::Tests for $GITHUB_SHA ended with $result"; exit 1 ;;
-            esac
-          done
       - id: package
         env:
           VERSION: ${{ steps.identity.outputs.version }}

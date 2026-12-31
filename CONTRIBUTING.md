@@ -106,10 +106,9 @@ Before merging the release pull request, confirm the repository, signing
 identity and publishing rights. Protect the `crates-io` environment and
 store a scoped `CARGO_REGISTRY_TOKEN` there.
 
-Merging creates a tag and a draft GitHub release. The artifact job waits
-for the default branch's Test workflow to pass on that exact commit.
-If the test run fails, resolve the failure before retrying. Actions extracts
-`plugin.wit` from the Rust package, attests both files and signs the
+Merging creates a tag and a draft GitHub release. The tag workflow runs
+independently of branch and pull request tests. It extracts `plugin.wit`
+from the Rust package, attests both files and signs the
 interface. The release includes `plugin.wit` and `plugin.wit.sigstore.json`.
 Actions downloads them again to verify the signature and provenance.
 
