@@ -75,7 +75,9 @@ call `.githooks/commit-msg "$1"` from the existing commit message hook.
 
 The local hook checks the first line offline. On GitHub, Semantic Pull
 Request checks the title, including edits. Cocogitto checks the commit
-history on pull requests and branch pushes.
+history on pull requests and branch pushes. It skips merge commits so
+GitHub's generated merge messages pass. Individual commits and squash
+commits still need a conventional subject.
 
 Describe the effect for plugin authors, link the issue and list checks run or
 skipped. Flag breaking changes with `!` or a `BREAKING CHANGE:` footer.
@@ -87,7 +89,7 @@ After the [commit workflow](.github/workflows/commit-messages.yml) runs on
 a pull request, open **Settings → Rules → Rulesets** in GitHub. Create a
 branch rule for the default branch and require pull requests and the
 **Conventional Commits** status check from GitHub Actions. Apply it without
-bypasses. Keep the final commit subject conventional when merging.
+bypasses. When squashing, use the pull request title as the commit subject.
 
 Pin actions to full commits. Review changes to permissions, dependencies,
 hooks and [CODEOWNERS](.github/CODEOWNERS). Protect release tags.
