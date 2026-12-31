@@ -113,10 +113,10 @@ from the Rust package, attests both files and signs the
 interface. The release includes `plugin.wit` and `plugin.wit.sigstore.json`.
 Actions downloads them again to verify the signature and provenance.
 
-Publishing a stable release triggers a crates.io lookup. If the version
-is missing, the protected job packages the tagged source again, verifies
-both attestations and compares the embedded interface with the released
-file before publishing the Rust crate. Resolve registry errors before retrying.
+Publishing a stable GitHub release triggers a crates.io lookup. If the
+version is missing, the protected job runs `cargo publish` for the
+`satz-wit` version named by the tag. An existing version skips publication.
+An unexpected registry response stops the workflow.
 
 ## Verify a release
 
