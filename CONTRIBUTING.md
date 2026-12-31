@@ -46,10 +46,11 @@ For an intentional interface change, edit `plugin.wit` and regenerate
 bindings with `cargo run --locked --manifest-path generate/Cargo.toml`.
 Review the diff, rerun the tests and explain any guest migration.
 The [Lint workflow](.github/workflows/lint.yml) also runs actionlint.
-The [Test workflow](.github/workflows/test.yml) checks publication with
-a dry run, reports full library coverage and requires at least 80% line
+The [Test workflow](.github/workflows/test.yml) runs the full suite and a
+publication dry run on pull requests. Pull requests and pushes to `master`
+both run the library tests under coverage and require at least 80% line
 coverage on handwritten library code. On `master` and pull requests from
-this repository, it uploads the report to
+this repository, the workflow uploads the report to
 [Codecov](https://app.codecov.io/gh/satz-rs/satz-wit) using the
 `CODECOV_TOKEN` repository secret. The report excludes generated
 `src/bindings.rs`. Fork and Dependabot pull requests still run the
@@ -99,17 +100,56 @@ write access to contents and pull requests. Configure `APP_ID` and
 On default branch pushes, release-plz opens or updates a release pull
 request. Review its version and changelog.
 Keep the generated branch and `chore(release): vX.Y.Z` title. Run
-`cargo publish --locked --dry-run` to check packaging without uploading.
+`cargo publish --locked --package satz-wit --registry crates-io --dry-run`
+to check packaging without uploading.
 
 Before merging the release pull request, confirm the repository, signing
 identity and publishing rights. Protect the `crates-io` environment and
 store a scoped `CARGO_REGISTRY_TOKEN` there.
 
-Merging creates a tag and draft GitHub Release. Actions signs the assets
-and verifies the downloads and build provenance before publication.
-Publishing a stable release triggers a crates.io lookup. The protected job
-publishes only a missing version after comparing the attested archive with
-a clean package. Resolve registry errors before retrying.
+Merging creates a tag and a draft GitHub release. The tag workflow runs
+independently of branch and pull request tests. It extracts `plugin.wit`
+from the Rust package, attests both files and signs the
+interface. The release includes `plugin.wit` and `plugin.wit.sigstore.json`.
+Actions downloads them again to verify the signature and provenance.
+
+Publishing a stable GitHub release triggers a crates.io lookup. If the
+version is missing, the protected job runs `cargo publish` for the
+`satz-wit` version named by the tag. An existing version skips publication.
+An unexpected registry response stops the workflow.
+
+### Retry a release step
+
+Under **Actions**, open **Release artifacts** or **Publish crate**, select
+**Run workflow** and choose the release tag. Both workflows reject branches.
+From the repository, set `TAG` to the release tag and run the command
+for the step you need.
+
+```sh
+gh workflow run artifacts.yml --ref "$TAG"
+gh workflow run publish.yml --ref "$TAG"
+```
+
+**Release artifacts** verifies the interface and signature, adds missing
+files and stops on a mismatch. A verified draft becomes public, which
+starts **Publish crate** automatically. Repairing an already public release
+leaves it published. **Publish crate** accepts only a published stable
+release and skips versions already on crates.io.
+
+## Verify a release
+
+Set `TAG` to the release tag, including the leading `v`, and `COMMIT` to
+the full commit ID you reviewed. Run these commands in an empty directory.
+
+```sh
+repo=satz-rs/satz-wit
+workflow="$repo/.github/workflows/artifacts.yml"
+gh release download "$TAG" -R "$repo" -p plugin.wit -p plugin.wit.sigstore.json
+cosign verify-blob --bundle plugin.wit.sigstore.json \
+  --certificate-identity "https://github.com/$workflow@refs/tags/$TAG" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com plugin.wit
+gh attestation verify plugin.wit -R "$repo" --signer-workflow "$workflow" --source-digest "$COMMIT"
+```
 
 For reproducible builds, pin Git dependencies to a reviewed commit with
 `rev` and commit the guest lockfile. Record the tag, source commit and

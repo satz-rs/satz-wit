@@ -2,26 +2,33 @@ name: Publish crate
 on:
   release:
     types: [published]
+  workflow_dispatch:
 
 permissions:
   contents: read
-  attestations: read
 
-concurrency: crates-io-${{ github.event.release.tag_name }}
+env:
+  TAG: ${{ github.ref_name }}
+
+concurrency: crates-io-${{ github.ref }}
 
 jobs:
   registry:
-    if: >-
-      !github.event.release.draft && !github.event.release.prerelease &&
-      startsWith(github.ref, 'refs/tags/')
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
     runs-on: ubuntu-24.04
     outputs:
       exists: ${{ steps.registry.outputs.exists }}
     steps:
+      - name: Require a published stable release for manual runs
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ $GITHUB_REF == refs/tags/v* ]] || { echo "::error::Select a release tag"; exit 1; }
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease |
+            jq -e '.isDraft == false and .isPrerelease == false'
       - id: registry
         shell: bash
-        env:
-          TAG: ${{ github.event.release.tag_name }}
         run: |
           set -euo pipefail
           [[ $TAG =~ ^v(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}$ ]]
@@ -51,28 +58,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: 0
           persist-credentials: false
-      - name: Confirm the published release and package
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: |
-          set -euo pipefail
-          version=$(awk -F'"' '/^version = /{print $2;exit}' Cargo.toml)
-          [[ $TAG == "v$version" && $GITHUB_REF == "refs/tags/$TAG" ]]
-          [[ $(git rev-parse HEAD) == "$GITHUB_SHA" ]]
-          [[ $(git rev-parse "refs/tags/$TAG^{commit}") == "$GITHUB_SHA" ]]
-          git merge-base --is-ancestor HEAD "origin/$DEFAULT_BRANCH"
-          [[ $(gh release view "$TAG" --json isDraft,isPrerelease --jq '.isDraft or .isPrerelease') == false ]]
-          gh release download "$TAG" -p "satz-wit-$version.crate" -D "$RUNNER_TEMP"
-          gh attestation verify "$RUNNER_TEMP/satz-wit-$version.crate" --repo "$GITHUB_REPOSITORY" \
-            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/artifacts.yml" --source-digest "$GITHUB_SHA"
-          cargo package --locked
-          cmp "target/package/satz-wit-$version.crate" "$RUNNER_TEMP/satz-wit-$version.crate"
-          test -z "$(git status --porcelain)"
-      - run: cargo publish --locked --registry crates-io
+      - run: cargo publish --locked --package "satz-wit@${TAG#v}" --registry crates-io
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
