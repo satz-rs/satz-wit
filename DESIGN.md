@@ -6,6 +6,9 @@ A Rust-only fix can leave the WIT world unchanged.
 
 - The default `bindings` feature exposes the guest interface. The `build`
   feature lets build scripts embed declarations without the guest bindings.
+- Hosts and tools can read the packaged interface through
+  `satz_wit::PLUGIN_WIT` with `default-features = false`. Cargo tracks
+  changes to the included file when rebuilding the crate.
 - The generator owns `src/bindings.rs`. Edit the WIT source deliberately,
   follow the [regeneration steps](CONTRIBUTING.md) and review the resulting diff.
 - Keep host policy outside the crate. Test a new export with a guest built
