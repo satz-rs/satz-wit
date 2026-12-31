@@ -99,8 +99,12 @@ write access to contents and pull requests. Configure `APP_ID` and
 
 ## Releases
 
-On default branch pushes, release-plz opens or updates a release pull
-request. Review its version and changelog.
+Each push to `master` runs [Release PR](.github/workflows/release-pr.yml).
+When changes qualify for a release, release-plz opens or updates the release
+pull request. To retry, choose **Actions → Release PR → Run workflow** and
+select `master`.
+
+Review the version and changelog.
 Keep the generated branch and `chore(release): vX.Y.Z` title. Run
 `cargo publish --locked --package satz-wit --registry crates-io --dry-run`
 to check packaging without uploading.
