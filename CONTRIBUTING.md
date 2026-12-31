@@ -99,17 +99,39 @@ write access to contents and pull requests. Configure `APP_ID` and
 On default branch pushes, release-plz opens or updates a release pull
 request. Review its version and changelog.
 Keep the generated branch and `chore(release): vX.Y.Z` title. Run
-`cargo publish --locked --dry-run` to check packaging without uploading.
+`cargo publish --locked --package satz-wit --registry crates-io --dry-run`
+to check packaging without uploading.
 
 Before merging the release pull request, confirm the repository, signing
 identity and publishing rights. Protect the `crates-io` environment and
 store a scoped `CARGO_REGISTRY_TOKEN` there.
 
-Merging creates a tag and draft GitHub Release. Actions signs the assets
-and verifies the downloads and build provenance before publication.
-Publishing a stable release triggers a crates.io lookup. The protected job
-publishes only a missing version after comparing the attested archive with
-a clean package. Resolve registry errors before retrying.
+Merging creates a tag and a draft GitHub release. The artifact job waits
+for the default branch's Test workflow to pass on that exact commit.
+If the test run fails, resolve the failure before retrying. Actions extracts
+`plugin.wit` from the Rust package, attests both files and signs the
+interface. The release includes `plugin.wit` and `plugin.wit.sigstore.json`.
+Actions downloads them again to verify the signature and provenance.
+
+Publishing a stable release triggers a crates.io lookup. If the version
+is missing, the protected job packages the tagged source again, verifies
+both attestations and compares the embedded interface with the released
+file before publishing the Rust crate. Resolve registry errors before retrying.
+
+## Verify a release
+
+Set `TAG` to the release tag, including the leading `v`, and `COMMIT` to
+the full commit ID you reviewed. Run these commands in an empty directory.
+
+```sh
+repo=satz-rs/satz-wit
+workflow="$repo/.github/workflows/artifacts.yml"
+gh release download "$TAG" -R "$repo" -p plugin.wit -p plugin.wit.sigstore.json
+cosign verify-blob --bundle plugin.wit.sigstore.json \
+  --certificate-identity "https://github.com/$workflow@refs/tags/$TAG" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com plugin.wit
+gh attestation verify plugin.wit -R "$repo" --signer-workflow "$workflow" --source-digest "$COMMIT"
+```
 
 For reproducible builds, pin Git dependencies to a reviewed commit with
 `rev` and commit the guest lockfile. Record the tag, source commit and

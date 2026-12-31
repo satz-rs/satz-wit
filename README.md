@@ -3,7 +3,9 @@
 Build WebAssembly plugins for Satz, a static site generator. WebAssembly
 Interface Types (WIT) describe the data and operations that Satz and a plugin
 share. Use the [Rust bindings](src/lib.rs) or generate bindings for another
-language from [plugin.wit](plugin.wit).
+language from [plugin.wit](plugin.wit). Each [GitHub release](https://github.com/satz-rs/satz-wit/releases)
+provides the standalone interface and its [Cosign signature](CONTRIBUTING.md#verify-a-release).
+Rust users can get the bindings from [crates.io](https://crates.io/crates/satz-wit).
 
 ## Build your first plugin
 

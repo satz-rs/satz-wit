@@ -61,18 +61,23 @@ jobs:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
-          version=$(awk -F'"' '/^version = /{print $2;exit}' Cargo.toml)
+          version=$(cargo metadata --locked --no-deps --format-version 1 |
+            jq -er '.packages[] | select(.name == "satz-wit") | .version')
           [[ $TAG == "v$version" && $GITHUB_REF == "refs/tags/$TAG" ]]
           [[ $(git rev-parse HEAD) == "$GITHUB_SHA" ]]
           [[ $(git rev-parse "refs/tags/$TAG^{commit}") == "$GITHUB_SHA" ]]
           git merge-base --is-ancestor HEAD "origin/$DEFAULT_BRANCH"
           [[ $(gh release view "$TAG" --json isDraft,isPrerelease --jq '.isDraft or .isPrerelease') == false ]]
-          gh release download "$TAG" -p "satz-wit-$version.crate" -D "$RUNNER_TEMP"
-          gh attestation verify "$RUNNER_TEMP/satz-wit-$version.crate" --repo "$GITHUB_REPOSITORY" \
-            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/artifacts.yml" --source-digest "$GITHUB_SHA"
-          cargo package --locked
-          cmp "target/package/satz-wit-$version.crate" "$RUNNER_TEMP/satz-wit-$version.crate"
+          gh release download "$TAG" -p plugin.wit -D "$RUNNER_TEMP"
+          cargo package --locked --package satz-wit
+          name="satz-wit-$version"
+          crate="${CARGO_TARGET_DIR:-target}/package/$name.crate"
+          for file in "$RUNNER_TEMP/plugin.wit" "$crate"; do
+            gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/artifacts.yml" --source-digest "$GITHUB_SHA"
+          done
+          tar -xOzf "$crate" "$name/plugin.wit" | cmp "$RUNNER_TEMP/plugin.wit" -
           test -z "$(git status --porcelain)"
-      - run: cargo publish --locked --registry crates-io
+      - run: cargo publish --locked --package satz-wit --registry crates-io
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
