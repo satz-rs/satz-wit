@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## [0.2.0](https://github.com/satz-rs/satz-wit/compare/v0.1.0...v0.2.0) - 2026-12-31
+
+### Features
+
+- *(wit)* expose the packaged interface as a Rust constant ([#6](https://github.com/satz-rs/satz-wit/pull/6))
+
 - Expose the packaged interface as `satz_wit::PLUGIN_WIT` with any feature set.
 
 ## [0.1.0](https://github.com/satz-rs/satz-wit/releases/tag/v0.1.0) - 2026-12-31
