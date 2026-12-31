@@ -2,24 +2,31 @@ name: Publish crate
 on:
   release:
     types: [published]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 env:
-  TAG: ${{ github.event.release.tag_name }}
+  TAG: ${{ github.ref_name }}
 
-concurrency: crates-io-${{ github.event.release.tag_name }}
+concurrency: crates-io-${{ github.ref }}
 
 jobs:
   registry:
-    if: >-
-      !github.event.release.draft && !github.event.release.prerelease &&
-      startsWith(github.ref, 'refs/tags/')
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
     runs-on: ubuntu-24.04
     outputs:
       exists: ${{ steps.registry.outputs.exists }}
     steps:
+      - name: Require a published stable release for manual runs
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ $GITHUB_REF == refs/tags/v* ]] || { echo "::error::Select a release tag"; exit 1; }
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease |
+            jq -e '.isDraft == false and .isPrerelease == false'
       - id: registry
         shell: bash
         run: |

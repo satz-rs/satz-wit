@@ -3,6 +3,7 @@ name: Release artifacts
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,6 +24,11 @@ jobs:
       DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
 
     steps:
+      - name: Require a release tag
+        if: github.ref_type != 'tag'
+        run: |
+          echo "::error::Select a release tag"
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
@@ -82,43 +88,67 @@ jobs:
         run: |
           cd delivery
           sha256sum -c SHA256SUMS
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
-        with:
-          subject-checksums: delivery/SHA256SUMS
-          create-storage-record: false
-      - name: Sign the standalone interface
-        run: |
-          mkdir dist
-          cp delivery/plugin.wit dist/
-          cosign sign-blob --yes --bundle dist/plugin.wit.sigstore.json dist/plugin.wit
       - id: app
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
           app-id: ${{ secrets.APP_ID }}
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
-      - name: Check downloaded assets before publishing the draft
+      - name: Inspect the release and retain existing files
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          set -euo pipefail
+          # Only a tag push can race release-plz's creation of the draft.
+          if [[ $GITHUB_EVENT_NAME == push ]]; then
+            for attempt in {1..12}; do
+              if gh release view "$TAG" --json isDraft; then break; fi
+              sleep 5
+            done
+          fi
+          gh release view "$TAG" --json isDraft,isPrerelease,assets > release.json
+          jq -e '.isPrerelease == false' release.json
+          [[ $(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq .sha) == "$GITHUB_SHA" ]]
+          mkdir existing dist
+          for file in plugin.wit plugin.wit.sigstore.json; do
+            if jq -e --arg file "$file" 'any(.assets[]; .name == $file)' release.json >/dev/null; then
+              gh release download "$TAG" -p "$file" --dir existing
+            fi
+          done
+          cp delivery/plugin.wit dist/
+          if [[ -f existing/plugin.wit ]]; then
+            cmp existing/plugin.wit dist/plugin.wit
+          fi
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-checksums: delivery/SHA256SUMS
+          create-storage-record: false
+      - name: Reuse the signature or sign the standalone interface
+        run: |
+          if [[ -f existing/plugin.wit.sigstore.json ]]; then
+            cp existing/plugin.wit.sigstore.json dist/
+          else
+            cosign sign-blob --yes --bundle dist/plugin.wit.sigstore.json dist/plugin.wit
+          fi
+      - name: Upload missing files and verify the release
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           VERIFY_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # The tag event can precede creation of the draft.
-          for attempt in {1..12}; do
-            if gh release view "$TAG" --json isDraft; then break; fi
-            sleep 5
-          done
-          [[ $(gh release view "$TAG" --json isDraft --jq .isDraft) == true ]]
-          [[ $(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq .sha) == "$GITHUB_SHA" ]]
-          gh release upload "$TAG" dist/plugin.wit dist/plugin.wit.sigstore.json --clobber
-          gh release download "$TAG" --dir verified
-          diff -r dist verified
-          cd verified
-          cosign verify-blob --bundle plugin.wit.sigstore.json \
+          cosign verify-blob --bundle dist/plugin.wit.sigstore.json \
             --certificate-identity "https://github.com/$GITHUB_WORKFLOW_REF" \
-            --certificate-oidc-issuer https://token.actions.githubusercontent.com plugin.wit
-          GH_TOKEN=$VERIFY_TOKEN gh attestation verify plugin.wit --repo "$GITHUB_REPOSITORY" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com dist/plugin.wit
+          for file in plugin.wit plugin.wit.sigstore.json; do
+            if [[ ! -f existing/$file ]]; then
+              gh release upload "$TAG" "dist/$file"
+            fi
+          done
+          gh release download "$TAG" -p plugin.wit -p plugin.wit.sigstore.json --dir verified
+          diff -r dist verified
+          GH_TOKEN=$VERIFY_TOKEN gh attestation verify verified/plugin.wit --repo "$GITHUB_REPOSITORY" \
             --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/artifacts.yml" \
             --source-digest "$GITHUB_SHA"
           [[ $(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq .sha) == "$GITHUB_SHA" ]]
-          [[ $(gh release view "$TAG" --json isDraft --jq .isDraft) == true ]]
-          gh release edit "$TAG" --draft=false
+          if jq -e '.isDraft' release.json; then
+            gh release edit "$TAG" --draft=false
+          fi

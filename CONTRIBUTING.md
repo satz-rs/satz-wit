@@ -118,6 +118,24 @@ version is missing, the protected job runs `cargo publish` for the
 `satz-wit` version named by the tag. An existing version skips publication.
 An unexpected registry response stops the workflow.
 
+### Retry a release step
+
+Under **Actions**, open **Release artifacts** or **Publish crate**, select
+**Run workflow** and choose the release tag. Both workflows reject branches.
+From the repository, set `TAG` to the release tag and run the command
+for the step you need.
+
+```sh
+gh workflow run artifacts.yml --ref "$TAG"
+gh workflow run publish.yml --ref "$TAG"
+```
+
+**Release artifacts** verifies the interface and signature, adds missing
+files and stops on a mismatch. A verified draft becomes public, which
+starts **Publish crate** automatically. Repairing an already public release
+leaves it published. **Publish crate** accepts only a published stable
+release and skips versions already on crates.io.
+
 ## Verify a release
 
 Set `TAG` to the release tag, including the leading `v`, and `COMMIT` to
