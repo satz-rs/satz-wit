@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Expose the packaged interface as `satz_wit::PLUGIN_WIT` with any feature set.
+
 ## [0.1.0](https://github.com/satz-rs/satz-wit/releases/tag/v0.1.0) - 2026-12-31
 
 ### Features

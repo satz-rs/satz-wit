@@ -12,8 +12,8 @@
 //! - `build` provides native helpers for a Cargo build script. Enable it
 //!   under `[build-dependencies]` with `default-features = false`.
 //!
-//! Enable both features to browse the complete API. With both disabled
-//! this crate exports no items.
+//! [`PLUGIN_WIT`] is available with any feature set. Hosts that only need
+//! the interface can disable the default features.
 //!
 #![cfg_attr(
     feature = "bindings",
@@ -30,6 +30,19 @@
         reason = "The same decoder specializes to two distinct generated WIT node types"
     )
 )]
+/// The complete `plugin.wit` source packaged with this crate.
+///
+/// Pass this string to a WIT parser or write it to a build directory for
+/// tools that take a file path. The package declaration in the source
+/// identifies the interface version independently of the crate version.
+///
+/// ```
+/// let source = satz_wit::PLUGIN_WIT;
+/// assert!(source.contains("package satz:plugin@"));
+/// assert!(source.contains("world plugin {"));
+/// ```
+pub const PLUGIN_WIT: &str = include_str!("../plugin.wit");
+
 #[cfg(feature = "build")]
 pub mod build;
 #[cfg(feature = "build")]
@@ -78,3 +91,14 @@ pub use guest::{PluginError, settings};
 /// The general plugin world uses [`metadata::deserialize`] instead.
 #[cfg(feature = "bindings")]
 pub mod diagram;
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn interface_matches_the_packaged_file() {
+        assert_eq!(
+            super::PLUGIN_WIT.as_bytes(),
+            include_bytes!("../plugin.wit")
+        );
+    }
+}
